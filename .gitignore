@@ -1,0 +1,4 @@
+*.exe
+__pycache__/
+DuplicateAuditTool_ClientDemo/
+DuplicateAuditTool_source/disassembly/
