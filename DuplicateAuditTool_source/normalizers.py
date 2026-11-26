@@ -1,6 +1,3 @@
-# Source Generated with Decompyle++
-# File: normalizers.pyc (Python 3.12)
-
 '''
 normalizers.py
 --------------
@@ -27,13 +24,22 @@ _HOMOGLYPH = str.maketrans({
 _FLOAT_TAIL = re.compile('\\.0+$')
 _NON_ALNUM = re.compile('[^a-z0-9]+')
 
-def _base_string(val = None):
+def _base_string(val=None) -> str:
     '''Robust string conversion (handles NaN / None / floats from Excel).'''
-    pass
-# WARNING: Decompyle incomplete
+    if val is None:
+        return ''
+    if isinstance(val, float):
+        if math.isnan(val):
+            return ''
+        if val == int(val):
+            return str(int(val))
+    s = str(val).strip()
+    if s.lower() in ('nan', 'none', 'nat'):
+        return ''
+    return s
 
 
-def canon_id(val = None):
+def canon_id(val=None) -> str:
     '''
     Canonical form of an IDENTIFIER (invoice number, document number...).
     lowercase -> strip non-alphanumerics -> homoglyph map -> strip leading zeros.
@@ -47,9 +53,10 @@ def canon_id(val = None):
     stripped = s.lstrip('0')
     if stripped:
         return stripped
+    return s
 
 
-def canon_code(val = None):
+def canon_code(val=None) -> str:
     '''Canonical form of a CATEGORICAL code (vendor id, currency...).'''
     s = _base_string(val).lower()
     if not s:
@@ -58,7 +65,7 @@ def canon_code(val = None):
     return _NON_ALNUM.sub('', s)
 
 
-def canon_name(val = None):
+def canon_name(val=None) -> str:
     '''
     Canonical form of a NAME (vendor name).
     lowercase + alphanumerics only. NO homoglyph map (a homoglyph in a
@@ -70,7 +77,7 @@ def canon_name(val = None):
     return _NON_ALNUM.sub('', s)
 
 
-def canon_name_tokens(val = None):
+def canon_name_tokens(val=None) -> str:
     '''
     Word-preserving canonical form of a NAME: lowercase, punctuation
     replaced by single spaces. Keeps token boundaries so the matcher can
@@ -84,41 +91,35 @@ def canon_name_tokens(val = None):
     return ' '.join(s.split())
 
 
-def amount_cents(val = None):
+def amount_cents(val=None) -> Optional[int]:
     '''Absolute amount in integer cents (None when not parseable).'''
     s = _base_string(val).replace(',', '')
     if not s:
         return None
-    
     try:
         return int(round(abs(float(s)) * 100))
     except (ValueError, TypeError):
         return None
 
 
-
-def amount_signed(val = None):
+def amount_signed(val=None) -> Optional[float]:
     s = _base_string(val).replace(',', '')
     if not s:
         return None
-    
     try:
         return float(s)
     except (ValueError, TypeError):
         return None
 
 
-
-def digit_count(canon = None):
-    return (lambda .0: pass# WARNING: Decompyle incomplete
-)(canon())
+def digit_count(canon: str) -> int:
+    return sum(ch.isdigit() for ch in canon)
 
 
-def is_word_like_id(canon = None):
+def is_word_like_id(canon: str) -> bool:
     """
     True when an identifier is mostly a WORD (e.g. 'PRE-FUNDING').
     For word-like ids, near-similarity is meaningless ('PRE-FUNDING1'
     is a different document) unless the amount also matches exactly.
     """
     return digit_count(canon) < 4
-

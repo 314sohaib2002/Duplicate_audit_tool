@@ -1,0 +1,2464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Duplicate Audit Tool - Complete Standalone Showcase</title>
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #213246;
+  --muted: #66788d;
+  --line: #d6e0e9;
+  --line-soft: #e8eef3;
+  --surface: #ffffff;
+  --canvas: #f3f6f9;
+  --navy: #193449;
+  --navy-deep: #10283b;
+  --teal: #087e81;
+  --teal-dark: #08676b;
+  --teal-soft: #e6f5f3;
+  --exact: #2f9b78;
+  --potential: #e7953c;
+  --new: #4b8fd1;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: linear-gradient(140deg, #e8eef3 0%, #f3f6f8 48%, #eaf0f4 100%);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .58; }
+[hidden] { display: none !important; }
+
+:focus-visible {
+  outline: 3px solid #7dcacb;
+  outline-offset: 2px;
+}
+
+.app-shell {
+  width: min(1500px, calc(100% - 40px));
+  margin: 22px auto;
+  overflow: hidden;
+  border: 1px solid #bfcbd6;
+  border-radius: 14px;
+  background: #f8fafc;
+  box-shadow: 0 22px 70px rgba(21, 42, 62, .16), 0 3px 12px rgba(21, 42, 62, .07);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 106px;
+  padding: 22px 30px;
+  background: linear-gradient(112deg, var(--navy-deep), #1e4960 72%, #245b68);
+  color: #fff;
+}
+
+.brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.brand-icon {
+  display: grid;
+  flex: 0 0 55px;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .1);
+  color: #f4fffd;
+}
+.brand-icon svg { width: 39px; height: 39px; }
+.brand h1 { margin: 0; font-size: clamp(20px, 2vw, 27px); font-weight: 680; letter-spacing: -.03em; }
+.brand h1 span { color: #93ded1; font-weight: 580; }
+.brand p { margin: 3px 0 0; color: #bdd2da; font-size: 13px; }
+.header-actions { display: flex; align-items: center; gap: 13px; white-space: nowrap; }
+.header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid rgba(156, 224, 219, .35);
+  border-radius: 999px;
+  background: rgba(16, 70, 75, .48);
+  color: #d4f6ef;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+.online-dot { width: 7px; height: 7px; border-radius: 50%; background: #79debd; box-shadow: 0 0 0 3px rgba(121, 222, 189, .15); }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-weight: 620;
+  white-space: nowrap;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.button:active:not(:disabled) { transform: translateY(1px); }
+.button-secondary { border-color: #c8d4df; background: #fff; color: #314a60; }
+.button-secondary:hover:not(:disabled) { border-color: #8cb4bd; background: #f2f8f9; }
+.button-primary { border-color: var(--teal-dark); background: var(--teal); color: #fff; box-shadow: 0 2px 5px rgba(8, 126, 129, .18); }
+.button-primary:hover:not(:disabled) { background: var(--teal-dark); }
+.button-header { border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .12); color: #fff; }
+.button-header:hover { background: rgba(255, 255, 255, .22); }
+.play-icon { font-size: 10px; }
+
+.menu-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 43px;
+  padding: 0 20px;
+  border-bottom: 1px solid #d7e0e8;
+  background: #fff;
+}
+.menu-wrap { position: relative; }
+.menu-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: #33485e; font-weight: 600; }
+.menu-trigger:hover, .menu-trigger[aria-expanded="true"] { background: #edf4f7; }
+.menu-trigger span { color: #7a8da1; }
+.menu-popover { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: 240px; padding: 6px; border: 1px solid #cdd9e3; border-radius: 9px; background: #fff; box-shadow: 0 12px 28px rgba(24, 45, 66, .18); }
+.menu-popover button { display: block; width: 100%; padding: 10px 11px; border: 0; border-radius: 5px; background: transparent; color: #31465a; text-align: left; }
+.menu-popover button:hover { background: #edf5f7; }
+.menu-separator { height: 1px; margin: 5px 4px; background: var(--line-soft); }
+.menu-context { margin-left: auto; color: #8595a5; font-size: 12px; }
+
+.workspace { display: grid; gap: 16px; padding: 22px 26px 27px; }
+.prototype-note { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #c5ddd9; border-radius: 9px; background: #edf9f7; color: #315969; }
+.prototype-note .note-icon { display: grid; flex: 0 0 22px; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #4aa89d; color: #fff; font-size: 13px; font-weight: 700; font-style: italic; }
+.prototype-note div { display: flex; flex-wrap: wrap; gap: 5px 9px; }
+.prototype-note strong { color: #1b6f68; }
+.prototype-note span { font-size: 13px; }
+
+.panel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 2px 6px rgba(27, 52, 72, .035); }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; min-height: 58px; padding: 13px 18px 11px; border-bottom: 1px solid var(--line-soft); background: #fbfcfd; }
+.panel-heading h2 { margin: 0; font-size: 16px; line-height: 1.2; color: #18394d; }
+.panel-heading p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.panel-body { padding: 17px 18px; }
+.section-badge { flex: 0 0 auto; padding: 5px 10px; border: 1px solid #d5e5e8; border-radius: 999px; background: #f1f8f9; color: #557880; font-size: 12px; font-weight: 600; }
+
+.upload-grid { display: grid; grid-template-columns: 120px minmax(180px, 1fr) 92px 74px 122px; align-items: center; gap: 12px; }
+.upload-grid label { color: #344b5d; font-weight: 630; }
+.path-input { width: 100%; min-width: 0; height: 37px; padding: 7px 11px; border: 1px solid #cad7e1; border-radius: 6px; outline: none; background: #f9fbfd; color: #365068; text-overflow: ellipsis; }
+.path-input::placeholder { color: #9aa9b8; }
+.file-state { color: #8a9bab; font-size: 12px; white-space: nowrap; }
+.file-state.loaded { color: #268166; font-weight: 650; }
+.file-state.pending { color: #b2782d; font-weight: 600; }
+
+.field-label { margin: 0 0 9px; color: #344b5d; font-weight: 630; }
+.column-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; min-height: 94px; max-height: 165px; overflow-y: auto; border: 1px solid #cad7e1; border-radius: 7px; background: #fff; }
+.column-item { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 39px; padding: 8px 11px; border-right: 1px solid #e8eef2; border-bottom: 1px solid #e8eef2; color: #385065; cursor: pointer; }
+.column-item:hover { background: #f2f8f9; }
+.column-item.checked { background: #edf8f7; color: #1a615e; }
+.column-item input { accent-color: var(--teal); flex: 0 0 auto; margin: 0; width: 16px; height: 16px; }
+.column-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.column-placeholder { display: flex; align-items: center; grid-column: 1 / -1; min-height: 93px; padding: 16px; color: #8b9aa7; font-style: italic; }
+.column-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.selection-state { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+.process-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.strict-option { display: inline-flex; align-items: center; gap: 8px; min-height: 37px; margin-left: auto; padding: 6px 11px; border: 1px solid #dce9e7; border-radius: 7px; background: #f5faf9; color: #2a4e51; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.strict-option input { accent-color: var(--teal); width: 16px; height: 16px; margin: 0; }
+.strict-option small { color: #688287; font-size: 12px; font-weight: 400; }
+.progress-row { display: flex; align-items: center; gap: 12px; margin-top: 15px; }
+.progress-row progress { display: block; width: 100%; height: 11px; overflow: hidden; border: 0; border-radius: 999px; background: #e3ebef; }
+.progress-row progress::-webkit-progress-bar { border-radius: 999px; background: #e3ebef; }
+.progress-row progress::-webkit-progress-value { border-radius: 999px; background: linear-gradient(90deg, #199b9b, #54c6b2); transition: width .25s ease; }
+.progress-row progress::-moz-progress-bar { border-radius: 999px; background: #1a9b9a; }
+.progress-percent { width: 40px; color: #65818e; font-size: 12px; font-weight: 650; text-align: right; }
+
+.results-panel { min-height: 475px; }
+.result-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 0 16px; border-bottom: 1px solid var(--line); background: #fbfcfd; scrollbar-width: thin; }
+.result-tab { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 47px; padding: 0 15px; border: 0; background: transparent; color: #66798a; font-weight: 650; white-space: nowrap; }
+.result-tab:hover { color: #1f5d69; background: #f1f7f8; }
+.result-tab.active { color: #126f75; }
+.result-tab.active::after { position: absolute; right: 11px; bottom: 0; left: 11px; height: 3px; border-radius: 3px 3px 0 0; background: #168f90; content: ""; }
+.tab-count { min-width: 21px; padding: 2px 6px; border-radius: 999px; background: #e9eff4; color: #567085; font-size: 11px; text-align: center; }
+.result-tab.active .tab-count { background: #d8eeeb; color: #137577; }
+.tab-panel { padding: 21px 20px 18px; }
+.summary-title-row, .table-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 17px; }
+.summary-title-row h3, .table-topline h3 { margin: 0; color: #243d51; font-size: 17px; }
+.summary-title-row p, .table-topline p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.summary-run-label, .record-count { flex: 0 0 auto; padding: 5px 9px; border-radius: 6px; background: #eef5f6; color: #50717b; font-size: 12px; font-weight: 600; }
+.summary-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .85fr); gap: 20px; }
+.chart-card { padding: 16px 19px 13px; border: 1px solid #e0e8ee; border-radius: 9px; background: #fbfdfe; }
+.chart-title { display: flex; justify-content: space-between; color: #42586a; font-size: 12px; font-weight: 650; }
+.chart-unit { color: #8ca0ae; font-weight: 500; }
+.chart-plot { position: relative; height: 254px; margin-top: 8px; border-bottom: 1px solid #cdd8df; background: repeating-linear-gradient(to top, transparent 0, transparent 49px, #e9eef2 50px, transparent 51px); }
+.chart-bars { position: absolute; inset: 9px 8px 0; display: flex; align-items: flex-end; justify-content: space-around; gap: 18px; }
+.bar-group { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; height: 100%; }
+.bar-scale { position: relative; display: flex; align-items: flex-end; justify-content: center; width: min(100%, 88px); height: 190px; }
+.bar-fill { width: 100%; height: var(--bar-height); min-height: 3px; border-radius: 7px 7px 0 0; background: var(--bar-color); box-shadow: inset 0 1px rgba(255, 255, 255, .26); }
+.bar-number { position: absolute; bottom: calc(var(--bar-height) + 6px); color: #385064; font-size: 14px; font-weight: 750; }
+.bar-label { max-width: 100%; min-height: 38px; color: #5d7181; font-size: 12px; font-weight: 600; text-align: center; }
+.summary-side { display: grid; align-content: start; gap: 12px; }
+.total-card { display: flex; flex-direction: column; padding: 18px 19px; border: 1px solid #d1e9e5; border-radius: 9px; background: linear-gradient(122deg, #f0fbf8, #e6f5f4); }
+.total-card span { color: #47716f; font-size: 12px; font-weight: 670; text-transform: uppercase; letter-spacing: .045em; }
+.total-card strong { margin: 3px 0 0; color: #176f72; font-size: 35px; line-height: 1.1; }
+.total-card small { margin-top: 3px; color: #6d8b8a; font-size: 11px; }
+.summary-breakdown { overflow: hidden; border: 1px solid #e0e8ee; border-radius: 9px; }
+.summary-breakdown > div { display: grid; grid-template-columns: 9px 1fr auto 48px; align-items: center; gap: 9px; min-height: 44px; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); color: #4d6275; font-size: 12px; }
+.summary-breakdown > div:last-child { border-bottom: 0; }
+.summary-breakdown strong { color: #243d51; font-size: 15px; }
+.summary-breakdown small { color: #788b9a; font-size: 11px; text-align: right; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+.exact-dot { background: var(--exact); }
+.potential-dot { background: var(--potential); }
+.new-dot { background: var(--new); }
+.summary-tip { margin: 0; padding: 11px 13px; border-left: 3px solid #8ec8c7; border-radius: 0 6px 6px 0; background: #f4f9fa; color: #607787; font-size: 12px; }
+
+.table-scroll { max-height: 400px; min-height: 280px; overflow: auto; border: 1px solid #d9e3ea; border-radius: 8px; background: #fff; }
+.result-table { width: 100%; min-width: 1070px; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.result-table th { position: sticky; top: 0; z-index: 1; padding: 11px 12px; border-bottom: 1px solid #ccd9e2; background: #edf3f6; color: #42596b; font-weight: 700; text-align: left; white-space: nowrap; }
+.result-table td { max-width: 300px; padding: 10px 12px; overflow: hidden; border-bottom: 1px solid #edf1f4; color: #405668; text-overflow: ellipsis; white-space: nowrap; }
+.result-table tbody tr { cursor: pointer; }
+.result-table tbody tr:hover { background: #f4fafb; }
+.result-table tbody tr.selected { background: #eaf6f6; box-shadow: inset 3px 0 #178f91; }
+.result-table tbody tr:last-child td { border-bottom: 0; }
+.result-table .reason-cell { min-width: 280px; max-width: 440px; }
+.result-table .score-cell { font-variant-numeric: tabular-nums; font-weight: 670; }
+.view-row-button { padding: 5px 8px; border: 1px solid #c4dfdf; border-radius: 5px; background: #f1f9f9; color: #137479; font-size: 12px; font-weight: 630; }
+.view-row-button:hover { background: #e3f3f1; }
+.status-pill { display: inline-flex; align-items: center; min-height: 23px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.status-pill.exact { background: #e3f4ec; color: #237d5c; }
+.status-pill.potential { background: #fff0df; color: #a46120; }
+.status-pill.new { background: #e5f0fb; color: #3578b7; }
+.empty-table { padding: 55px 20px !important; color: #8796a3 !important; text-align: center; font-size: 13px; }
+.table-help { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: #748695; font-size: 12px; }
+
+.status-bar { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 7px 24px; border-top: 1px solid #d8e2e9; background: #f1f5f7; color: #4a6071; font-size: 12px; }
+.status-light { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: #3eac86; }
+.status-bar #statusText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-bar #statusContext { margin-left: auto; color: #96a4ae; white-space: nowrap; }
+
+.app-dialog { width: min(660px, calc(100% - 32px)); max-height: min(88vh, 900px); padding: 0; overflow: hidden; border: 1px solid #c9d6df; border-radius: 14px; background: #fff; color: var(--ink); box-shadow: 0 28px 75px rgba(7, 25, 40, .35); }
+.app-dialog::backdrop { background: rgba(16, 34, 49, .62); backdrop-filter: blur(3px); }
+.dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; min-height: 64px; padding: 17px 20px; border-bottom: 1px solid var(--line-soft); background: #f9fbfc; }
+.dialog-header h2 { margin: 0; color: #1f3b4e; font-size: 18px; }
+.dialog-header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.icon-button { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #7890a0; font-size: 25px; line-height: 1; }
+.icon-button:hover { background: #eaf1f4; color: #2f5060; }
+.dialog-body { max-height: calc(88vh - 135px); padding: 20px; overflow: auto; }
+.dialog-body p:first-child { margin-top: 0; }
+.dialog-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line-soft); background: #fbfcfd; }
+.roles-preview { margin: 0; overflow: auto; padding: 15px; border: 1px solid #d7e2e8; border-radius: 8px; background: #f6f9fb; color: #344c5c; font: 12px/1.65 Consolas, "Courier New", monospace; white-space: pre-wrap; }
+.detail-dialog { width: min(1180px, calc(100% - 32px)); }
+.detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; font-size: 13px; font-weight: 650; }
+.detail-meta .meta-divider { width: 1px; height: 19px; background: #d7e1e8; }
+.detail-reason { margin: 13px 0 16px; padding: 11px 13px; border-left: 3px solid #e3a35a; border-radius: 0 5px 5px 0; background: #fff8ee; color: #7a5529; font-size: 13px; }
+.record-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.record-panel { min-width: 0; overflow: hidden; border: 1px solid #d9e3e9; border-radius: 8px; }
+.record-panel h3 { margin: 0; padding: 11px 13px; border-bottom: 1px solid #d9e3e9; background: #f3f7f9; color: #355064; font-size: 14px; }
+.record-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.record-table tr:nth-child(even) { background: #fbfcfd; }
+.record-table th, .record-table td { padding: 9px 11px; border-bottom: 1px solid #edf1f4; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.record-table th { width: 38%; color: #637889; font-weight: 650; }
+.record-table td { color: #304c61; }
+.record-table tr:last-child th, .record-table tr:last-child td { border-bottom: 0; }
+.history-record-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 8px 9px 0; border-bottom: 1px solid #e3ebf0; }
+.history-record-tabs:empty { display: none; }
+.history-record-tabs button { flex: 0 0 auto; padding: 6px 9px; border: 1px solid #d5e1e6; border-bottom: 0; border-radius: 5px 5px 0 0; background: #f6f9fa; color: #62798a; font-size: 11px; }
+.history-record-tabs button.active { background: #fff; color: #087c7d; font-weight: 700; }
+.export-options { display: grid; gap: 9px; margin-top: 16px; }
+.export-options button { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; width: 100%; padding: 12px 14px; border: 1px solid #d7e3e9; border-radius: 8px; background: #fbfdfd; color: #2f4b5e; text-align: left; }
+.export-options button:hover:not(:disabled) { border-color: #82bfc1; background: #f2faf9; }
+.export-options span { font-weight: 680; }
+.export-options small { grid-column: 1; color: #8192a0; }
+.export-options strong { grid-column: 2; grid-row: 1 / 3; color: #168382; font-size: 12px; }
+
+.toast-host { position: fixed; right: 22px; bottom: 22px; z-index: 100; display: grid; gap: 8px; width: min(390px, calc(100% - 44px)); pointer-events: none; }
+.toast { padding: 11px 14px; border: 1px solid #a7cdc8; border-left: 4px solid #299d90; border-radius: 8px; background: #fff; box-shadow: 0 10px 30px rgba(23, 45, 61, .18); color: #355264; font-size: 13px; animation: toast-in .18s ease-out; }
+.toast.error { border-color: #f1c7bd; border-left-color: #d37a66; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 1100px) {
+  .strict-option { margin-left: 0; }
+  .summary-layout { grid-template-columns: minmax(0, 1.2fr) minmax(270px, .8fr); }
+}
+
+@media (max-width: 880px) {
+  .app-shell { width: calc(100% - 20px); max-width: 1500px; margin: 10px auto; }
+  .workspace { padding: 16px; }
+  .upload-grid { grid-template-columns: 105px minmax(0, 1fr) 82px 68px; }
+  .upload-grid .file-state { grid-column: 2 / -1; margin-top: -9px; }
+  .column-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-layout { grid-template-columns: 1fr; }
+  .summary-side { grid-template-columns: minmax(180px, .7fr) minmax(250px, 1fr); }
+  .summary-tip { grid-column: 1 / -1; }
+}
+
+@media (max-width: 620px) {
+  .app-shell { width: 100%; margin: 0; border: 0; border-radius: 0; }
+  .app-header { flex-direction: column; align-items: flex-start; gap: 16px; padding: 18px; }
+  .brand-icon { flex-basis: 48px; width: 48px; height: 48px; }
+  .brand-icon svg { width: 35px; height: 35px; }
+  .brand p { font-size: 12px; }
+  .header-actions { width: 100%; justify-content: space-between; }
+  .menu-bar { padding: 0 9px; }
+  .menu-context { display: none; }
+  .workspace { gap: 12px; padding: 12px; }
+  .panel-heading { align-items: flex-start; padding: 12px; }
+  .panel-body { padding: 12px; }
+  .section-badge { max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .upload-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .upload-grid label, .upload-grid .path-input, .upload-grid .file-state { grid-column: 1 / -1; }
+  .upload-grid .file-state { margin: -4px 0 6px; }
+  .column-list { grid-template-columns: 1fr; max-height: 170px; }
+  .selection-state { width: 100%; margin: 2px 0 0; }
+  .process-actions .button { flex: 1 1 calc(50% - 8px); }
+  .strict-option { width: 100%; }
+  .result-tabs { padding: 0 5px; }
+  .tab-panel { padding: 14px 12px; }
+  .summary-side { grid-template-columns: 1fr; }
+  .summary-tip { grid-column: auto; }
+  .table-help { align-items: flex-start; flex-direction: column; }
+  .table-help .button { width: 100%; }
+  .record-panels { grid-template-columns: 1fr; }
+  .status-bar { padding: 8px 12px; }
+  .status-bar #statusContext { display: none; }
+}
+
+
+/* The architecture and prototype are both visible when this file opens. */
+html { scroll-behavior: smooth; }
+.share-switcher {
+  width: min(1500px, calc(100% - 40px));
+  margin: 18px auto 0;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-radius: 12px;
+  background: #183b50;
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(21, 42, 62, .13);
+}
+.share-switcher-brand { display: flex; flex-direction: column; gap: 2px; }
+.share-switcher-brand span { color: #a9d9d5; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.share-switcher-brand strong { font-size: 17px; }
+.share-buttons { display: flex; gap: 6px; padding: 4px; border-radius: 9px; background: rgba(255,255,255,.12); }
+.share-buttons a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 35px;
+  padding: 6px 13px;
+  border-radius: 6px;
+  color: #e1edf0;
+  font-weight: 650;
+  text-decoration: none;
+}
+.share-buttons a:hover, .share-buttons a:focus-visible { background: rgba(255,255,255,.15); }
+.share-buttons a:first-child { background: #e5f5f1; color: #17635e; }
+.architecture-view {
+  width: min(1500px, calc(100% - 40px));
+  margin: 14px auto 30px;
+  padding: 23px;
+  border: 1px solid #d7e1e8;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(21, 42, 62, .12);
+}
+.architecture-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
+.architecture-heading span { color: #147c75; font-size: 11px; font-weight: 750; letter-spacing: .08em; }
+.architecture-heading h1 { margin: 3px 0 2px; color: #19384b; font-size: clamp(20px,2.1vw,28px); }
+.architecture-heading p { margin: 0; color: #607687; font-size: 13px; }
+.architecture-print { padding: 8px 12px; border: 1px solid #b7d1d1; border-radius: 7px; background: #f1f9f7; color: #176f68; font-weight: 650; white-space: nowrap; }
+.architecture-print:hover { background: #e3f4ef; }
+.architecture-flow-line { margin: 0 0 13px; padding: 9px 12px; border-radius: 7px; background: #eef7f6; color: #236b66; font-size: 12px; font-weight: 650; text-align: center; }
+.architecture-diagram { overflow: hidden; border: 1px solid #e2e8ed; border-radius: 8px; }
+.architecture-diagram svg { display: block; width: 100%; height: auto; }
+.architecture-notes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 15px; }
+.architecture-notes article { padding: 12px 14px; border: 1px solid #e2eaee; border-radius: 8px; background: #f8fbfc; }
+.architecture-notes strong { display: block; margin-bottom: 4px; color: #23475a; font-size: 13px; }
+.architecture-notes span { color: #607586; font-size: 12px; }
+.architecture-boundary { margin: 13px 2px 0; color: #617587; font-size: 12px; }
+.no-script-note { width: min(1500px, calc(100% - 40px)); margin: 12px auto; padding: 10px 14px; border: 1px solid #c6dfe2; border-radius: 8px; background: #f1f9f9; color: #355567; }
+#prototypeView { scroll-margin-top: 18px; }
+@media (max-width: 750px) {
+  .share-switcher { width: calc(100% - 20px); flex-direction: column; align-items: stretch; margin-top: 10px; }
+  .share-buttons { width: 100%; }
+  .share-buttons a { flex: 1; }
+  .architecture-view { width: calc(100% - 20px); padding: 12px; }
+  .architecture-heading { align-items: flex-start; flex-direction: column; }
+  .architecture-notes { grid-template-columns: 1fr; }
+}
+@media print {
+  @page { size: landscape; margin: 0.3in; }
+  body { background: #fff !important; }
+  .share-switcher, #prototypeView, .architecture-heading, .architecture-flow-line, .architecture-notes, .architecture-boundary { display: none !important; }
+  #architectureView { display: block !important; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .architecture-diagram { border: 0; border-radius: 0; }
+}
+
+</style>
+  
+</head>
+<body>
+
+<div class="share-switcher">
+  <div class="share-switcher-brand"><span>Duplicate Audit Tool</span><strong>Shareable showcase</strong></div>
+  <div class="share-buttons" aria-label="Showcase sections">
+    <a href="#architectureView">Architecture</a>
+    <a href="#prototypeView">Interactive prototype</a>
+  </div>
+</div>
+<noscript><p class="no-script-note">The architecture is visible below. Open this file in a browser with JavaScript enabled to use the interactive prototype controls.</p></noscript>
+<section id="architectureView" class="architecture-view" aria-labelledby="architectureHeading">
+  <div class="architecture-heading">
+    <div>
+      <span>APPLICATION ARCHITECTURE</span>
+      <h1 id="architectureHeading">ERP to audit results</h1>
+      <p>Functional flow and local deployment of the Duplicate Audit Tool.</p>
+    </div>
+    <button type="button" id="printArchitecture" class="architecture-print">Print / Save as PDF</button>
+  </div>
+  <p class="architecture-flow-line">ERP historical + current exports → Data intake → Duplicate audit → Review and reports</p>
+  <div class="architecture-diagram" role="img" aria-label="ERP history and current exports flow through data intake, duplicate audit processing, and results review. Processing and SQLite storage run locally."><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1296pt" height="720pt" viewBox="0 0 1296 720" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ 
+ <defs>
+  
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 720 
+L 1296 720 
+L 1296 0 
+L 0 0 
+z
+" style="fill: #f6f8fb"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 56.88 108 
+L 1243.44 108 
+Q 1258.56 108 1258.56 123.12 
+L 1258.56 406.08 
+Q 1258.56 421.2 1243.44 421.2 
+L 56.88 421.2 
+Q 41.76 421.2 41.76 406.08 
+L 41.76 123.12 
+Q 41.76 108 56.88 108 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #b8c8d5; opacity: 0.15"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 56.88 439.2 
+L 1243.44 439.2 
+Q 1258.56 439.2 1258.56 454.32 
+L 1258.56 672.48 
+Q 1258.56 687.6 1243.44 687.6 
+L 56.88 687.6 
+Q 41.76 687.6 41.76 672.48 
+L 41.76 454.32 
+Q 41.76 439.2 56.88 439.2 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #b8c8d5; opacity: 0.15"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 1048.32 30.96 
+L 1235.52 30.96 
+Q 1250.64 30.96 1250.64 46.08 
+L 1250.64 46.8 
+Q 1250.64 61.92 1235.52 61.92 
+L 1048.32 61.92 
+Q 1033.2 61.92 1033.2 46.8 
+L 1033.2 46.08 
+Q 1033.2 30.96 1048.32 30.96 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #e8f4f1; stroke: #b8dbd3; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 54.72 104.4 
+L 1241.28 104.4 
+Q 1256.4 104.4 1256.4 119.52 
+L 1256.4 402.48 
+Q 1256.4 417.6 1241.28 417.6 
+L 54.72 417.6 
+Q 39.6 417.6 39.6 402.48 
+L 39.6 119.52 
+Q 39.6 104.4 54.72 104.4 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #d8e2e9; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 54.72 435.6 
+L 1241.28 435.6 
+Q 1256.4 435.6 1256.4 450.72 
+L 1256.4 668.88 
+Q 1256.4 684 1241.28 684 
+L 54.72 684 
+Q 39.6 684 39.6 668.88 
+L 39.6 450.72 
+Q 39.6 435.6 54.72 435.6 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #d8e2e9; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 64.8 165.6 
+L 294.48 165.6 
+Q 307.44 165.6 307.44 178.56 
+L 307.44 336.24 
+Q 307.44 349.2 294.48 349.2 
+L 64.8 349.2 
+Q 51.84 349.2 51.84 336.24 
+L 51.84 178.56 
+Q 51.84 165.6 64.8 165.6 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #eef5fb; stroke: #bbd3e5; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 378 165.6 
+L 607.68 165.6 
+Q 620.64 165.6 620.64 178.56 
+L 620.64 336.24 
+Q 620.64 349.2 607.68 349.2 
+L 378 349.2 
+Q 365.04 349.2 365.04 336.24 
+L 365.04 178.56 
+Q 365.04 165.6 378 165.6 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #eff9f6; stroke: #b9ded4; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 691.2 165.6 
+L 920.88 165.6 
+Q 933.84 165.6 933.84 178.56 
+L 933.84 336.24 
+Q 933.84 349.2 920.88 349.2 
+L 691.2 349.2 
+Q 678.24 349.2 678.24 336.24 
+L 678.24 178.56 
+Q 678.24 165.6 691.2 165.6 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #eef4fc; stroke: #bdd1e9; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 1004.4 165.6 
+L 1234.08 165.6 
+Q 1247.04 165.6 1247.04 178.56 
+L 1247.04 336.24 
+Q 1247.04 349.2 1234.08 349.2 
+L 1004.4 349.2 
+Q 991.44 349.2 991.44 336.24 
+L 991.44 178.56 
+Q 991.44 165.6 1004.4 165.6 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #fbf5ea; stroke: #e8d5b8; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 84.96 311.04 
+L 161.28 311.04 
+Q 172.08 311.04 172.08 321.84 
+L 172.08 323.28 
+Q 172.08 334.08 161.28 334.08 
+L 84.96 334.08 
+Q 74.16 334.08 74.16 323.28 
+L 74.16 321.84 
+Q 74.16 311.04 84.96 311.04 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #bed2e1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 198 311.04 
+L 274.32 311.04 
+Q 285.12 311.04 285.12 321.84 
+L 285.12 323.28 
+Q 285.12 334.08 274.32 334.08 
+L 198 334.08 
+Q 187.2 334.08 187.2 323.28 
+L 187.2 321.84 
+Q 187.2 311.04 198 311.04 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #bed2e1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 69.12 515.52 
+L 198.72 515.52 
+Q 211.68 515.52 211.68 528.48 
+L 211.68 617.76 
+Q 211.68 630.72 198.72 630.72 
+L 69.12 630.72 
+Q 56.16 630.72 56.16 617.76 
+L 56.16 528.48 
+Q 56.16 515.52 69.12 515.52 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #f4f8fb; stroke: #c7d8e5; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 261.36 500.4 
+L 1020.24 500.4 
+Q 1033.2 500.4 1033.2 513.36 
+L 1033.2 632.88 
+Q 1033.2 645.84 1020.24 645.84 
+L 261.36 645.84 
+Q 248.4 645.84 248.4 632.88 
+L 248.4 513.36 
+Q 248.4 500.4 261.36 500.4 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #f7fafc; stroke: #afc7d5; stroke-width: 1.7; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 283.68 540 
+L 476.64 540 
+Q 485.28 540 485.28 548.64 
+L 485.28 599.04 
+Q 485.28 607.68 476.64 607.68 
+L 283.68 607.68 
+Q 275.04 607.68 275.04 599.04 
+L 275.04 548.64 
+Q 275.04 540 283.68 540 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #c8dce6; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 532.8 540 
+L 738.72 540 
+Q 747.36 540 747.36 548.64 
+L 747.36 599.04 
+Q 747.36 607.68 738.72 607.68 
+L 532.8 607.68 
+Q 524.16 607.68 524.16 599.04 
+L 524.16 548.64 
+Q 524.16 540 532.8 540 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #c8dce6; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 794.88 540 
+L 998.64 540 
+Q 1007.28 540 1007.28 548.64 
+L 1007.28 599.04 
+Q 1007.28 607.68 998.64 607.68 
+L 794.88 607.68 
+Q 786.24 607.68 786.24 599.04 
+L 786.24 548.64 
+Q 786.24 540 794.88 540 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #c8dce6; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 1087.2 515.52 
+L 1222.56 515.52 
+Q 1235.52 515.52 1235.52 528.48 
+L 1235.52 617.76 
+Q 1235.52 630.72 1222.56 630.72 
+L 1087.2 630.72 
+Q 1074.24 630.72 1074.24 617.76 
+L 1074.24 528.48 
+Q 1074.24 515.52 1087.2 515.52 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #f6f9f3; stroke: #caddbb; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 492.48 180 
+L 492.48 200.16 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #16877d; stroke-width: 2.5; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 794.16 206.64 
+L 807.12 195.84 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 807.12 195.84 
+L 817.92 215.28 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 817.92 215.28 
+L 800.64 221.76 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 800.64 221.76 
+L 794.16 206.64 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_6">
+    <path d="M 794.16 206.64 
+L 817.92 215.28 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 311.04 262.8 
+Q 338.04 262.8 362.133112 262.8 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.6; stroke-linecap: round"/>
+    <path d="M 354.133112 258.8 
+L 362.133112 262.8 
+L 354.133112 266.8 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #5a7183; stroke: #5a7183; stroke-width: 2.6; stroke-linecap: round"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 624.24 262.8 
+Q 651.24 262.8 675.333112 262.8 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.6; stroke-linecap: round"/>
+    <path d="M 667.333112 258.8 
+L 675.333112 262.8 
+L 667.333112 266.8 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #5a7183; stroke: #5a7183; stroke-width: 2.6; stroke-linecap: round"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 937.44 262.8 
+Q 964.44 262.8 988.533112 262.8 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.6; stroke-linecap: round"/>
+    <path d="M 980.533112 258.8 
+L 988.533112 262.8 
+L 980.533112 266.8 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #5a7183; stroke: #5a7183; stroke-width: 2.6; stroke-linecap: round"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 486.72 194.4 
+Q 489.6 197.64 492.48 200.88 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #16877d; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 498.24 194.4 
+Q 495.36 197.64 492.48 200.88 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #16877d; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 211.68 573.12 
+Q 243.36 573.12 272.356718 573.12 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.4; stroke-linecap: round"/>
+    <path d="M 264.756718 569.32 
+L 272.356718 573.12 
+L 264.756718 576.92 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #5a7183; stroke: #5a7183; stroke-width: 2.4; stroke-linecap: round"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 487.739675 573.12 
+Q 504.72 573.12 521.700325 573.12 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.2; stroke-linecap: round"/>
+    <path d="M 494.539675 576.52 
+L 487.739675 573.12 
+L 494.539675 569.72 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.2; stroke-linecap: round"/>
+    <path d="M 514.900325 569.72 
+L 521.700325 573.12 
+L 514.900325 576.52 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 749.819675 573.12 
+Q 766.8 573.12 783.780325 573.12 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.2; stroke-linecap: round"/>
+    <path d="M 756.619675 576.52 
+L 749.819675 573.12 
+L 756.619675 569.72 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.2; stroke-linecap: round"/>
+    <path d="M 776.980325 569.72 
+L 783.780325 573.12 
+L 776.980325 576.52 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 1033.2 573.12 
+Q 1053.72 573.12 1071.556718 573.12 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #5a7183; stroke-width: 2.4; stroke-linecap: round"/>
+    <path d="M 1063.956718 569.32 
+L 1071.556718 573.12 
+L 1063.956718 576.92 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #5a7183; stroke: #5a7183; stroke-width: 2.4; stroke-linecap: round"/>
+   </g>
+   <g id="patch_28">
+    <path d="M 63.36 177.12 
+L 66.96 177.12 
+L 66.96 336.96 
+L 63.36 336.96 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 376.56 177.12 
+L 380.16 177.12 
+L 380.16 336.96 
+L 376.56 336.96 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #16877d"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 689.76 177.12 
+L 693.36 177.12 
+L 693.36 336.96 
+L 689.76 336.96 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_31">
+    <path d="M 1002.96 177.12 
+L 1006.56 177.12 
+L 1006.56 336.96 
+L 1002.96 336.96 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #b5762d"/>
+   </g>
+   <g id="text_1">
+    <text style="fill: #18354a; font: 700 25px 'Arial'; text-anchor: start" x="44.64" y="47.938437" transform="rotate(-0 44.64 47.938437)">Duplicate Audit Tool</text>
+   </g>
+   <g id="text_2">
+    <text style="fill: #526a7d; font: 13px 'Arial'; text-anchor: start" x="44.64" y="74.714844" transform="rotate(-0 44.64 74.714844)">Application Architecture  |  Functional and Deployment Perspective</text>
+   </g>
+   <g id="text_3">
+    <text style="fill: #286f68; font: 700 9.7px 'Arial'; text-anchor: middle" x="1141.92" y="48.756594" transform="rotate(-0 1141.92 48.756594)">CURRENT STATE · OFFLINE AUDIT</text>
+   </g>
+   <g id="text_4">
+    <text style="fill: #18354a; font: 700 17px 'Arial'; text-anchor: start" x="59.04" y="137.170938" transform="rotate(-0 59.04 137.170938)">01  Functional Perspective</text>
+   </g>
+   <g id="text_5">
+    <text style="fill: #18354a; font: 700 17px 'Arial'; text-anchor: start" x="59.04" y="466.864531" transform="rotate(-0 59.04 466.864531)">02  Deployment &amp; Data Storage</text>
+   </g>
+   <g id="text_6">
+    <text style="fill: #526a7d; font: 10.5px 'Arial'; text-anchor: end" x="1235.52" y="465.137344" transform="rotate(-0 1235.52 465.137344)">Runs locally on the auditor workstation</text>
+   </g>
+   <g id="patch_32">
+    <path d="M 158.4 190.8 
+L 200.16 190.8 
+L 200.16 228.96 
+L 158.4 228.96 
+L 158.4 190.8 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 2.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_33">
+    <path d="M 167.76 182.88 
+L 190.8 182.88 
+L 190.8 190.8 
+L 167.76 190.8 
+L 167.76 182.88 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 2.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_34">
+    <path d="M 164.16 198 
+L 169.92 198 
+L 169.92 203.76 
+L 164.16 203.76 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_35">
+    <path d="M 164.16 210.24 
+L 169.92 210.24 
+L 169.92 216 
+L 164.16 216 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_36">
+    <path d="M 176.4 198 
+L 182.16 198 
+L 182.16 203.76 
+L 176.4 203.76 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_37">
+    <path d="M 176.4 210.24 
+L 182.16 210.24 
+L 182.16 216 
+L 176.4 216 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_38">
+    <path d="M 188.64 198 
+L 194.4 198 
+L 194.4 203.76 
+L 188.64 203.76 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_39">
+    <path d="M 188.64 210.24 
+L 194.4 210.24 
+L 194.4 216 
+L 188.64 216 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #2872a5"/>
+   </g>
+   <g id="patch_40">
+    <path d="M 174.96 216.72 
+L 183.6 216.72 
+L 183.6 228.96 
+L 174.96 228.96 
+L 174.96 216.72 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 2.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_41">
+    <path d="M 469.44 193.68 
+L 515.52 193.68 
+L 515.52 225.36 
+L 469.44 225.36 
+L 469.44 193.68 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #16877d; stroke-width: 2.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_7">
+    <path d="M 480.24 210.24 
+L 504.72 210.24 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #16877d; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_8">
+    <path d="M 480.24 217.44 
+L 498.24 217.44 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #16877d; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="patch_42">
+    <path d="M 805.68 186.48 
+C 811.408387 186.48 816.902925 188.755912 820.953506 192.806494 
+C 825.004088 196.857075 827.28 202.351613 827.28 208.08 
+C 827.28 213.808387 825.004088 219.302925 820.953506 223.353506 
+C 816.902925 227.404088 811.408387 229.68 805.68 229.68 
+C 799.951613 229.68 794.457075 227.404088 790.406494 223.353506 
+C 786.355912 219.302925 784.08 213.808387 784.08 208.08 
+C 784.08 202.351613 786.355912 196.857075 790.406494 192.806494 
+C 794.457075 188.755912 799.951613 186.48 805.68 186.48 
+L 805.68 186.48 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #2872a5; stroke-width: 2.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_43">
+    <path d="M 1104.48 185.04 
+L 1133.28 185.04 
+Q 1136.88 185.04 1136.88 188.64 
+L 1136.88 227.52 
+Q 1136.88 231.12 1133.28 231.12 
+L 1104.48 231.12 
+Q 1100.88 231.12 1100.88 227.52 
+L 1100.88 188.64 
+Q 1100.88 185.04 1104.48 185.04 
+L 1104.48 185.04 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #b5762d; stroke-width: 2.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_9">
+    <path d="M 1109.52 196.56 
+L 1127.52 196.56 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #b5762d; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_10">
+    <path d="M 1109.52 204.48 
+L 1127.52 204.48 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #b5762d; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_11">
+    <path d="M 1109.52 212.4 
+L 1127.52 212.4 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #b5762d; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_12">
+    <path d="M 1110.96 221.04 
+L 1116.72 226.08 
+L 1128.96 216 
+" clip-path="url(#p681c4d23ef)" style="fill: none; stroke: #b5762d; stroke-width: 2.6; stroke-linecap: square"/>
+   </g>
+   <g id="text_7">
+    <text style="fill: #18354a; font: 700 14.6px 'Arial'; text-anchor: middle" x="179.28" y="258.131656" transform="rotate(-0 179.28 258.131656)">ERP Financial System</text>
+   </g>
+   <g id="text_8">
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(109.861594 278.907923)">Transaction data exported</text>
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(125.547109 291.421952)">as CSV or Excel files</text>
+   </g>
+   <g id="text_9">
+    <text style="fill: #2872a5; font: 700 9.2px 'Arial'; text-anchor: middle" x="123.12" y="325.098625" transform="rotate(-0 123.12 325.098625)">HISTORY</text>
+   </g>
+   <g id="text_10">
+    <text style="fill: #2872a5; font: 700 9.2px 'Arial'; text-anchor: middle" x="236.16" y="325.098625" transform="rotate(-0 236.16 325.098625)">CURRENT</text>
+   </g>
+   <g id="text_11">
+    <text style="fill: #18354a; font: 700 14.6px 'Arial'; text-anchor: middle" x="492.48" y="258.188687" transform="rotate(-0 492.48 258.188687)">Data Intake &amp; Setup</text>
+   </g>
+   <g id="text_12">
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(430.876609 286.107923)">Load both ERP extracts</text>
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(402.815594 298.621952)">and select shared matching fields</text>
+   </g>
+   <g id="text_13">
+    <text style="fill: #18354a; font: 700 14.6px 'Arial'; text-anchor: middle" x="805.68" y="258.131656" transform="rotate(-0 805.68 258.131656)">Duplicate Audit Engine</text>
+   </g>
+   <g id="text_14">
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(714.55975 286.107923)">Standardize data, find candidates,</text>
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(732.882016 298.621952)">apply exact and fuzzy rules</text>
+   </g>
+   <g id="text_15">
+    <text style="fill: #18354a; font: 700 14.6px 'Arial'; text-anchor: middle" x="1118.88" y="258.188687" transform="rotate(-0 1118.88 258.188687)">Audit Results &amp; Review</text>
+   </g>
+   <g id="text_16">
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(1045.098203 286.107923)">Classify, explain and review</text>
+    <text style="fill: #526a7d; font: 10.6px 'Arial'" transform="translate(1055.338797 298.621952)">before exporting results</text>
+   </g>
+   <g id="text_17">
+    <text style="fill: #526a7d; font: 10.1px 'Arial'; text-anchor: middle" x="179.28" y="382.226969" transform="rotate(-0 179.28 382.226969)">ERP source of historical and current transactions</text>
+   </g>
+   <g id="text_18">
+    <text style="fill: #526a7d; font: 10.1px 'Arial'; text-anchor: middle" x="492.48" y="382.226969" transform="rotate(-0 492.48 382.226969)">Auditor controls the matching configuration</text>
+   </g>
+   <g id="text_19">
+    <text style="fill: #526a7d; font: 10.1px 'Arial'; text-anchor: middle" x="805.68" y="382.226969" transform="rotate(-0 805.68 382.226969)">Local rule-based and similarity assessment</text>
+   </g>
+   <g id="text_20">
+    <text style="fill: #526a7d; font: 10.1px 'Arial'; text-anchor: middle" x="1118.88" y="382.226969" transform="rotate(-0 1118.88 382.226969)">Exact · Potential duplicate · New entry</text>
+   </g>
+   <g id="patch_44">
+    <path d="M 133.92 535.68 
+C 137.166086 535.68 140.279658 536.969684 142.574987 539.265013 
+C 144.870316 541.560342 146.16 544.673914 146.16 547.92 
+C 146.16 551.166086 144.870316 554.279658 142.574987 556.574987 
+C 140.279658 558.870316 137.166086 560.16 133.92 560.16 
+C 130.673914 560.16 127.560342 558.870316 125.265013 556.574987 
+C 122.969684 554.279658 121.68 551.166086 121.68 547.92 
+C 121.68 544.673914 122.969684 541.560342 125.265013 539.265013 
+C 127.560342 536.969684 130.673914 535.68 133.92 535.68 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #dcebf4; stroke: #2872a5; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_45">
+    <path d="M 123.12 563.04 
+L 144.72 563.04 
+Q 155.52 563.04 155.52 573.84 
+L 155.52 573.84 
+Q 155.52 584.64 144.72 584.64 
+L 123.12 584.64 
+Q 112.32 584.64 112.32 573.84 
+L 112.32 573.84 
+Q 112.32 563.04 123.12 563.04 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #dcebf4; stroke: #2872a5; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_21">
+    <text style="fill: #18354a; font: 700 13.5px 'Arial'; text-anchor: middle" x="133.92" y="604.205156" transform="rotate(-0 133.92 604.205156)">Auditor</text>
+   </g>
+   <g id="text_22">
+    <text style="fill: #526a7d; font: 9.8px 'Arial'; text-anchor: middle" x="133.92" y="620.464187" transform="rotate(-0 133.92 620.464187)">Loads and reviews</text>
+   </g>
+   <g id="text_23">
+    <text style="fill: #3a7186; font: 700 10px 'Arial'; text-anchor: start" x="270" y="522.599375" transform="rotate(-0 270 522.599375)">LOCAL AUDIT APPLICATION</text>
+   </g>
+   <g id="text_24">
+    <text style="fill: #18354a; font: 700 12.7px 'Arial'; text-anchor: middle" x="380.16" y="563.664406" transform="rotate(-0 380.16 563.664406)">User Interface</text>
+   </g>
+   <g id="text_25">
+    <text style="fill: #526a7d; font: 9.5px 'Arial'; text-anchor: middle" x="380.16" y="587.981406" transform="rotate(-0 380.16 587.981406)">Upload · configure · inspect</text>
+   </g>
+   <g id="text_26">
+    <text style="fill: #18354a; font: 700 12.7px 'Arial'; text-anchor: middle" x="635.76" y="563.614797" transform="rotate(-0 635.76 563.614797)">Audit Processing</text>
+   </g>
+   <g id="text_27">
+    <text style="fill: #526a7d; font: 9.5px 'Arial'; text-anchor: middle" x="635.76" y="587.981406" transform="rotate(-0 635.76 587.981406)">Normalize · match · classify</text>
+   </g>
+   <g id="text_28">
+    <text style="fill: #18354a; font: 700 12.7px 'Arial'; text-anchor: middle" x="896.4" y="563.664406" transform="rotate(-0 896.4 563.664406)">Local SQLite Store</text>
+   </g>
+   <g id="text_29">
+    <text style="fill: #526a7d; font: 9.2px 'Arial'" transform="translate(841.2805 580.308009)">Persistent history cache</text>
+    <text style="fill: #526a7d; font: 9.2px 'Arial'" transform="translate(806.611594 591.169241)">current working data refreshed per run</text>
+   </g>
+   <g id="text_30">
+    <text style="fill: #18354a; font: 700 13.2px 'Arial'; text-anchor: middle" x="1154.88" y="545.082375" transform="rotate(-0 1154.88 545.082375)">Exported Files</text>
+   </g>
+   <g id="text_31">
+    <text style="fill: #526a7d; font: 10px 'Arial'; text-anchor: middle" x="1154.88" y="571.559375" transform="rotate(-0 1154.88 571.559375)">Excel audit reports</text>
+   </g>
+   <g id="text_32">
+    <text style="fill: #526a7d; font: 10px 'Arial'" transform="translate(1111.358125 587.256531)">Optional updated</text>
+    <text style="fill: #526a7d; font: 10px 'Arial'" transform="translate(1118.356562 599.062219)">history extract</text>
+   </g>
+   <g id="text_33">
+    <text style="fill: #66805a; font: 9.1px 'Arial'; text-anchor: middle" x="1154.88" y="620.991031" transform="rotate(-0 1154.88 620.991031)">For review and future audits</text>
+   </g>
+   <g id="text_34">
+    <text style="fill: #526a7d; font: 10.5px 'Arial'; text-anchor: start" x="50.4" y="707.777344" transform="rotate(-0 50.4 707.777344)">ERP interface: historical and current data are manually exported and loaded. No live ERP connector or automated write-back is implemented.</text>
+   </g>
+   <g id="patch_46">
+    <path d="M 794.16 203.184 
+C 795.076542 203.184 795.955668 203.548146 796.603761 204.196239 
+C 797.251854 204.844332 797.616 205.723458 797.616 206.64 
+C 797.616 207.556542 797.251854 208.435668 796.603761 209.083761 
+C 795.955668 209.731854 795.076542 210.096 794.16 210.096 
+C 793.243458 210.096 792.364332 209.731854 791.716239 209.083761 
+C 791.068146 208.435668 790.704 207.556542 790.704 206.64 
+C 790.704 205.723458 791.068146 204.844332 791.716239 204.196239 
+C 792.364332 203.548146 793.243458 203.184 794.16 203.184 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #2872a5; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_47">
+    <path d="M 807.12 192.384 
+C 808.036542 192.384 808.915668 192.748146 809.563761 193.396239 
+C 810.211854 194.044332 810.576 194.923458 810.576 195.84 
+C 810.576 196.756542 810.211854 197.635668 809.563761 198.283761 
+C 808.915668 198.931854 808.036542 199.296 807.12 199.296 
+C 806.203458 199.296 805.324332 198.931854 804.676239 198.283761 
+C 804.028146 197.635668 803.664 196.756542 803.664 195.84 
+C 803.664 194.923458 804.028146 194.044332 804.676239 193.396239 
+C 805.324332 192.748146 806.203458 192.384 807.12 192.384 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #2872a5; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_48">
+    <path d="M 817.92 211.824 
+C 818.836542 211.824 819.715668 212.188146 820.363761 212.836239 
+C 821.011854 213.484332 821.376 214.363458 821.376 215.28 
+C 821.376 216.196542 821.011854 217.075668 820.363761 217.723761 
+C 819.715668 218.371854 818.836542 218.736 817.92 218.736 
+C 817.003458 218.736 816.124332 218.371854 815.476239 217.723761 
+C 814.828146 217.075668 814.464 216.196542 814.464 215.28 
+C 814.464 214.363458 814.828146 213.484332 815.476239 212.836239 
+C 816.124332 212.188146 817.003458 211.824 817.92 211.824 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #2872a5; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_49">
+    <path d="M 800.64 218.304 
+C 801.556542 218.304 802.435668 218.668146 803.083761 219.316239 
+C 803.731854 219.964332 804.096 220.843458 804.096 221.76 
+C 804.096 222.676542 803.731854 223.555668 803.083761 224.203761 
+C 802.435668 224.851854 801.556542 225.216 800.64 225.216 
+C 799.723458 225.216 798.844332 224.851854 798.196239 224.203761 
+C 797.548146 223.555668 797.184 222.676542 797.184 221.76 
+C 797.184 220.843458 797.548146 219.964332 798.196239 219.316239 
+C 798.844332 218.668146 799.723458 218.304 800.64 218.304 
+z
+" clip-path="url(#p681c4d23ef)" style="fill: #ffffff; stroke: #2872a5; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p681c4d23ef">
+   <rect x="0" y="0" width="1296" height="720"/>
+  </clipPath>
+ </defs>
+</svg></div>
+  <div class="architecture-notes">
+    <article><strong>ERP inputs</strong><span>Historical and current transaction exports in CSV or Excel format.</span></article>
+    <article><strong>Offline audit</strong><span>Field mapping, standardization, candidate search, and exact or fuzzy checks.</span></article>
+    <article><strong>Outputs</strong><span>Explainable classifications, Excel reports, and an optional updated history extract.</span></article>
+  </div>
+  <p class="architecture-boundary">Current integration is file based. There is no live ERP connector or automated ERP write-back.</p>
+</section>
+
+  <div class="app-shell" id="prototypeView">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <rect x="10" y="8" width="25" height="29" rx="3" stroke="currentColor" stroke-width="2.5"/>
+            <path d="M17 15h12M17 21h12M17 27h8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M15 37h20a3 3 0 0 0 3-3V16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="35" cy="34" r="8" fill="#77D8C7" stroke="#173C48" stroke-width="2"/>
+            <path d="m31.7 34 2.2 2.2 4.3-4.6" stroke="#173C48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Duplicate Audit Tool <span>v2</span></h1>
+          <p>Offline duplicate detection · SQL audit workflow</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="header-badge"><span class="online-dot" aria-hidden="true"></span> HTML prototype</span>
+        <button type="button" id="loadDemoButton" class="button button-header">Reload demo data</button>
+      </div>
+    </header>
+
+    <nav class="menu-bar" aria-label="Application menu">
+      <div class="menu-wrap">
+        <button type="button" id="settingsMenuButton" class="menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="settingsMenu">Settings <span aria-hidden="true">⌄</span></button>
+        <div id="settingsMenu" class="menu-popover" hidden>
+          <button type="button" data-action="preview-roles">Preview Column Roles...</button>
+          <div class="menu-separator"></div>
+          <button type="button" data-action="reset-cache">Reset History Cache (SQL)</button>
+        </div>
+      </div>
+      <div class="menu-wrap">
+        <button type="button" id="helpMenuButton" class="menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenu">Help <span aria-hidden="true">⌄</span></button>
+        <div id="helpMenu" class="menu-popover" hidden>
+          <button type="button" data-action="about">About</button>
+        </div>
+      </div>
+      <span class="menu-context">Local browser showcase</span>
+    </nav>
+
+    <main class="workspace">
+      <div class="prototype-note" role="note">
+        <span class="note-icon" aria-hidden="true">i</span>
+        <div><strong>Interactive UI prototype</strong><span>Demo data is ready to explore. This page uses illustrative matching and reads CSV; the full offline application provides Excel and the complete audit engine.</span></div>
+      </div>
+
+      <section class="panel" aria-labelledby="uploadHeading">
+        <div class="panel-heading">
+          <div><h2 id="uploadHeading">Data Upload</h2><p>Choose the historical ledger and the current records to audit.</p></div>
+        </div>
+        <div class="panel-body upload-grid">
+          <label for="historyPath">History Data:</label>
+          <input id="historyPath" class="path-input" type="text" readonly placeholder="Choose a history CSV file">
+          <button type="button" id="browseHistoryButton" class="button button-secondary">Browse</button>
+          <button type="button" id="loadHistoryButton" class="button button-secondary">Load</button>
+          <span id="historyFileState" class="file-state">Not loaded</span>
+
+          <label for="currentPath">Current Data:</label>
+          <input id="currentPath" class="path-input" type="text" readonly placeholder="Choose a current CSV file">
+          <button type="button" id="browseCurrentButton" class="button button-secondary">Browse</button>
+          <button type="button" id="loadCurrentButton" class="button button-secondary">Load</button>
+          <span id="currentFileState" class="file-state">Not loaded</span>
+        </div>
+        <input id="historyFileInput" type="file" accept=".csv,text/csv" hidden>
+        <input id="currentFileInput" type="file" accept=".csv,text/csv" hidden>
+      </section>
+
+      <section class="panel" aria-labelledby="columnsHeading">
+        <div class="panel-heading">
+          <div><h2 id="columnsHeading">Column Selection</h2><p>Select shared columns for matching, then save the selection.</p></div>
+          <span id="sharedColumnBadge" class="section-badge">Load both files</span>
+        </div>
+        <div class="panel-body">
+          <p class="field-label">Select columns for matching:</p>
+          <div id="columnList" class="column-list" role="group" aria-label="Shared columns for matching"></div>
+          <div class="column-actions">
+            <button type="button" id="selectAllButton" class="button button-secondary">Select All</button>
+            <button type="button" id="deselectAllButton" class="button button-secondary">Deselect All</button>
+            <button type="button" id="saveSelectionButton" class="button button-secondary">Save Selection</button>
+            <button type="button" id="previewRolesButton" class="button button-secondary">Preview Roles</button>
+            <span id="selectionState" class="selection-state">No columns selected</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="controlsHeading">
+        <div class="panel-heading"><div><h2 id="controlsHeading">Process Controls</h2><p>Run an audit and export or update the reviewed data.</p></div></div>
+        <div class="panel-body">
+          <div class="process-actions">
+            <button type="button" id="runAuditButton" class="button button-primary"><span class="play-icon" aria-hidden="true">▶</span> Run Audit</button>
+            <button type="button" id="saveResultsButton" class="button button-secondary">Save Results</button>
+            <button type="button" id="updateHistoryButton" class="button button-secondary">Update History</button>
+            <button type="button" id="resetCacheButton" class="button button-secondary">Reset History Cache</button>
+            <label class="strict-option"><input id="strictMode" type="checkbox" checked><span>Strict mode <small>(fewer false positives)</small></span></label>
+          </div>
+          <div class="progress-row">
+            <progress id="auditProgress" max="100" value="0">0%</progress>
+            <span id="progressPercent" class="progress-percent">0%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="panel-heading">
+          <div><h2 id="resultsHeading">Results</h2><p>Review the summary, flagged rows, and matching history records.</p></div>
+          <span id="resultsBadge" class="section-badge">No audit yet</span>
+        </div>
+        <div class="result-tabs" role="tablist" aria-label="Audit result categories">
+          <button type="button" id="tab-summary" class="result-tab active" role="tab" aria-controls="panel-summary" aria-selected="true" data-tab="summary">Summary</button>
+          <button type="button" id="tab-exact" class="result-tab" role="tab" aria-controls="panel-exact" aria-selected="false" data-tab="exact">Exact Matches <span id="tabCountExact" class="tab-count">0</span></button>
+          <button type="button" id="tab-potential" class="result-tab" role="tab" aria-controls="panel-potential" aria-selected="false" data-tab="potential">Potential Duplicates <span id="tabCountPotential" class="tab-count">0</span></button>
+          <button type="button" id="tab-new" class="result-tab" role="tab" aria-controls="panel-new" aria-selected="false" data-tab="new">New Entries <span id="tabCountNew" class="tab-count">0</span></button>
+        </div>
+
+        <div id="panel-summary" class="tab-panel" role="tabpanel" aria-labelledby="tab-summary">
+          <div class="summary-title-row">
+            <div><h3>Duplicate Audit Summary</h3><p>Current records grouped by audit outcome</p></div>
+            <span id="summaryRunLabel" class="summary-run-label">Awaiting audit</span>
+          </div>
+          <div class="summary-layout">
+            <div class="chart-card">
+              <div class="chart-title"><span>Records by status</span><span class="chart-unit">Count</span></div>
+              <div class="chart-plot"><div id="chartBars" class="chart-bars" aria-label="Audit results bar chart"></div></div>
+            </div>
+            <div class="summary-side">
+              <div class="total-card"><span>Total Records</span><strong id="totalRecords">0</strong><small>Current file entries audited</small></div>
+              <div class="summary-breakdown">
+                <div><span class="legend-dot exact-dot"></span><span>Exact matches</span><strong id="exactSummary">0</strong><small id="exactPercent">0%</small></div>
+                <div><span class="legend-dot potential-dot"></span><span>Potential duplicates</span><strong id="potentialSummary">0</strong><small id="potentialPercent">0%</small></div>
+                <div><span class="legend-dot new-dot"></span><span>New entries</span><strong id="newSummary">0</strong><small id="newPercent">0%</small></div>
+              </div>
+              <p class="summary-tip">Open a result tab and double-click a row to compare it with its matching history record.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-exact" class="tab-panel" role="tabpanel" aria-labelledby="tab-exact" hidden>
+          <div class="table-topline"><div><h3>Exact Matches</h3><p>Current records that match a historical record.</p></div><span id="countExact" class="record-count">0 records</span></div>
+          <div class="table-scroll"><table id="tableExact" class="result-table"></table></div>
+          <div class="table-help"><span>Tip: double-click a row to see the matched history entry and why it was flagged.</span><button type="button" class="button button-secondary view-selection" data-view="exact">View History Match</button></div>
+        </div>
+        <div id="panel-potential" class="tab-panel" role="tabpanel" aria-labelledby="tab-potential" hidden>
+          <div class="table-topline"><div><h3>Potential Duplicates</h3><p>Review these possible duplicate or manipulated records.</p></div><span id="countPotential" class="record-count">0 records</span></div>
+          <div class="table-scroll"><table id="tablePotential" class="result-table"></table></div>
+          <div class="table-help"><span>Tip: double-click a row to see the matched history entry and why it was flagged.</span><button type="button" class="button button-secondary view-selection" data-view="potential">View History Match</button></div>
+        </div>
+        <div id="panel-new" class="tab-panel" role="tabpanel" aria-labelledby="tab-new" hidden>
+          <div class="table-topline"><div><h3>New Entries</h3><p>No duplicate signature was found in the selected history.</p></div><span id="countNew" class="record-count">0 records</span></div>
+          <div class="table-scroll"><table id="tableNew" class="result-table"></table></div>
+          <div class="table-help"><span>New entries have no matching history record.</span><button type="button" class="button button-secondary view-selection" data-view="new">View History Match</button></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="status-bar"><span class="status-light" aria-hidden="true"></span><span id="statusText" role="status">Ready (offline prototype)</span><span id="statusContext">Local browser</span></footer>
+  </div>
+
+  <dialog id="infoDialog" class="app-dialog info-dialog" aria-labelledby="infoDialogTitle">
+    <div class="dialog-header"><h2 id="infoDialogTitle"></h2><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div id="infoDialogBody" class="dialog-body"></div>
+    <div class="dialog-footer"><button type="button" class="button button-primary" data-close-dialog>Close</button></div>
+  </dialog>
+
+  <dialog id="detailDialog" class="app-dialog detail-dialog" aria-labelledby="detailDialogTitle">
+    <div class="dialog-header"><div><h2 id="detailDialogTitle">Duplicate Detail — current vs history</h2><p id="detailSubtitle"></p></div><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <div id="detailMeta" class="detail-meta"></div>
+      <p id="detailReason" class="detail-reason"></p>
+      <div class="record-panels">
+        <section class="record-panel"><h3>Current Record</h3><div id="currentRecord"></div></section>
+        <section class="record-panel"><h3>Matched History Record(s)</h3><div id="historyRecordTabs" class="history-record-tabs"></div><div id="historyRecord"></div></section>
+      </div>
+    </div>
+    <div class="dialog-footer"><button type="button" class="button button-primary" data-close-dialog>Close</button></div>
+  </dialog>
+
+  <dialog id="exportDialog" class="app-dialog export-dialog" aria-labelledby="exportDialogTitle">
+    <div class="dialog-header"><h2 id="exportDialogTitle">Save Results</h2><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div class="dialog-body"><p>Choose a report to download. This browser prototype exports CSV; the desktop tool exports Excel files.</p><div class="export-options">
+      <button type="button" data-export="all"><span>All audit results</span><small>Every current record</small><strong>↓ CSV</strong></button>
+      <button type="button" data-export="exact"><span>Exact matches</span><small>Confirmed matching records</small><strong>↓ CSV</strong></button>
+      <button type="button" data-export="potential"><span>Potential duplicates</span><small>Rows requiring review</small><strong>↓ CSV</strong></button>
+      <button type="button" data-export="new"><span>New entries</span><small>Records with no history match</small><strong>↓ CSV</strong></button>
+    </div></div>
+    <div class="dialog-footer"><button type="button" class="button button-secondary" data-close-dialog>Close</button></div>
+  </dialog>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+<script>
+(function () {
+  'use strict';
+
+  const byId = function (id) { return document.getElementById(id); };
+  const STATUS = {
+    exact: 'Exact_match',
+    potential: 'Potential_duplicate',
+    new: 'New_entry'
+  };
+  const TABS = ['summary', 'exact', 'potential', 'new'];
+
+  function record(invoice, vendorId, vendorName, amount, date, division, description) {
+    return {
+      Invoice_Number: invoice,
+      Vendor_ID: vendorId,
+      Vendor_Name: vendorName,
+      Amount: amount,
+      Invoice_Date: date,
+      Division: division,
+      Description: description
+    };
+  }
+
+  const DEMO_HISTORY = [
+    record('INV-2026-1042', 'V-001', 'Northstar Supplies', '1250.00', '2026-10-04', 'North', 'Office equipment'),
+    record('INV-2026-1043', 'V-002', 'Blue Peak Logistics', '7820.00', '2026-10-05', 'South', 'Freight services'),
+    record('INV-2026-1044', 'V-003', 'Cedar IT Services', '2499.00', '2026-10-08', 'North', 'Software renewal'),
+    record('INV-2026-1045', 'V-004', 'Apex Facilities', '560.00', '2026-10-09', 'West', 'Maintenance'),
+    record('INV-2026-1046', 'V-005', 'Orion Medical', '9320.00', '2026-10-10', 'East', 'Equipment'),
+    record('INV-2026-1047', 'V-006', 'Greenline Energy', '4100.00', '2026-10-11', 'South', 'Monthly utilities')
+  ];
+  const DEMO_CURRENT = [
+    record('INV-2026-1042', 'V-001', 'Northstar Supplies', '1250.00', '2026-10-04', 'North', 'Office equipment'),
+    record('INV-2026-1043', 'V-002', 'Blue Peak Logistics', '7890.00', '2026-10-05', 'South', 'Freight services'),
+    record('INV-2026-104A', 'V-003', 'Cedar IT Services', '2499.00', '2026-10-08', 'North', 'Software renewal'),
+    record('INV-2026-1090', 'V-007', 'Summit Paper', '835.00', '2026-11-15', 'North', 'Stationery'),
+    record('INV-2026-1046', 'V-005', 'Orion Medical', '9320.00', '2026-10-10', 'East', 'Equipment'),
+    record('INV-2026-1091', 'V-008', 'Harbor Foods', '460.00', '2026-11-16', 'West', 'Catering'),
+    record('INV-2026-1045', 'V-004', 'Apex Facilities', '560.00', '2026-10-18', 'West', 'Maintenance resubmission'),
+    record('INV-2026-1200', 'V-006', 'Greenline Energy', '4340.00', '2026-11-18', 'South', 'November utilities')
+  ];
+
+  const state = {
+    historyRows: [],
+    currentRows: [],
+    historyColumns: [],
+    currentColumns: [],
+    historyLabel: '',
+    currentLabel: '',
+    pendingHistoryFile: null,
+    pendingCurrentFile: null,
+    sharedColumns: [],
+    selectedColumns: new Set(),
+    keyColumns: [],
+    results: [],
+    strict: true,
+    busy: false,
+    demoMode: false,
+    historyRevision: 0,
+    historyCache: new Map(),
+    selectedRows: { exact: null, potential: null, new: null },
+    activeTab: 'summary',
+    lastRunLabel: 'Awaiting audit'
+  };
+
+  function setStatus(message) {
+    byId('statusText').textContent = message;
+    byId('statusContext').textContent = state.demoMode ? 'Demo data' : 'CSV preview';
+  }
+
+  function notify(message, error) {
+    const toast = document.createElement('div');
+    toast.className = 'toast' + (error ? ' error' : '');
+    toast.textContent = message;
+    byId('toastHost').appendChild(toast);
+    window.setTimeout(function () { toast.remove(); }, 4800);
+  }
+
+  function setProgress(value) {
+    const pct = Math.max(0, Math.min(100, Number(value) || 0));
+    byId('auditProgress').value = pct;
+    byId('progressPercent').textContent = Math.round(pct) + '%';
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    [
+      'runAuditButton', 'browseHistoryButton', 'browseCurrentButton',
+      'loadHistoryButton', 'loadCurrentButton', 'loadDemoButton',
+      'selectAllButton', 'deselectAllButton', 'saveSelectionButton'
+    ].forEach(function (id) { byId(id).disabled = busy; });
+  }
+
+  function renderFileStates() {
+    [
+      ['history', 'historyPath', 'historyFileState'],
+      ['current', 'currentPath', 'currentFileState']
+    ].forEach(function (item) {
+      const kind = item[0];
+      const pending = state[kind === 'history' ? 'pendingHistoryFile' : 'pendingCurrentFile'];
+      const rows = state[kind === 'history' ? 'historyRows' : 'currentRows'];
+      const label = state[kind === 'history' ? 'historyLabel' : 'currentLabel'];
+      const pathInput = byId(item[1]);
+      const fileState = byId(item[2]);
+      pathInput.value = pending ? pending.name : label;
+      fileState.className = 'file-state';
+      if (pending) {
+        fileState.textContent = 'Selected · click Load';
+        fileState.classList.add('pending');
+      } else if (rows.length) {
+        fileState.textContent = rows.length + ' rows loaded';
+        fileState.classList.add('loaded');
+      } else {
+        fileState.textContent = 'Not loaded';
+      }
+    });
+  }
+
+  function refreshSharedColumns() {
+    const current = new Set(state.currentColumns);
+    state.sharedColumns = state.historyColumns.filter(function (name) { return current.has(name); });
+    const shared = new Set(state.sharedColumns);
+    state.selectedColumns = new Set(Array.from(state.selectedColumns).filter(function (name) { return shared.has(name); }));
+    state.keyColumns = state.keyColumns.filter(function (name) { return shared.has(name); });
+  }
+
+  function renderColumns() {
+    const list = byId('columnList');
+    list.replaceChildren();
+    const hasBoth = state.historyRows.length > 0 && state.currentRows.length > 0;
+    byId('sharedColumnBadge').textContent = hasBoth ? state.sharedColumns.length + ' shared columns' : 'Load both files';
+    if (!hasBoth || !state.sharedColumns.length) {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'column-placeholder';
+      placeholder.textContent = hasBoth
+        ? 'No columns are shared between the two files. Check the CSV headers.'
+        : 'Load both history and current files to choose columns.';
+      list.appendChild(placeholder);
+      byId('selectionState').textContent = hasBoth ? 'No shared columns' : 'No columns selected';
+      return;
+    }
+    state.sharedColumns.forEach(function (name) {
+      const label = document.createElement('label');
+      label.className = 'column-item' + (state.selectedColumns.has(name) ? ' checked' : '');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = state.selectedColumns.has(name);
+      checkbox.setAttribute('aria-label', 'Use ' + name + ' for matching');
+      checkbox.addEventListener('change', function () {
+        if (checkbox.checked) state.selectedColumns.add(name);
+        else state.selectedColumns.delete(name);
+        label.classList.toggle('checked', checkbox.checked);
+        renderSelectionState();
+      });
+      const text = document.createElement('span');
+      text.textContent = name;
+      label.append(checkbox, text);
+      list.appendChild(label);
+    });
+    renderSelectionState();
+  }
+
+  function renderSelectionState() {
+    const selected = state.selectedColumns.size;
+    const saved = state.keyColumns.length;
+    const same = selected === saved && state.keyColumns.every(function (name) { return state.selectedColumns.has(name); });
+    byId('selectionState').textContent = !selected
+      ? 'No columns selected'
+      : same
+        ? saved + ' matching columns saved'
+        : selected + ' selected · save selection to use';
+  }
+
+  function chooseAllColumns(checked) {
+    if (!state.sharedColumns.length) {
+      notify('Load both files with shared columns first.', true);
+      return;
+    }
+    state.selectedColumns = new Set(checked ? state.sharedColumns : []);
+    renderColumns();
+  }
+
+  function saveColumnSelection() {
+    if (!state.selectedColumns.size) {
+      notify('Select at least one shared column first.', true);
+      return;
+    }
+    state.keyColumns = state.sharedColumns.filter(function (name) { return state.selectedColumns.has(name); });
+    renderSelectionState();
+    setStatus('Selected ' + state.keyColumns.length + ' key columns for matching.');
+    notify('Column selection saved.');
+  }
+
+  function loadDemoData() {
+    state.historyRows = DEMO_HISTORY.map(function (row) { return Object.assign({}, row); });
+    state.currentRows = DEMO_CURRENT.map(function (row) { return Object.assign({}, row); });
+    state.historyColumns = Object.keys(DEMO_HISTORY[0]);
+    state.currentColumns = Object.keys(DEMO_CURRENT[0]);
+    state.historyLabel = 'sample_history.csv';
+    state.currentLabel = 'sample_current.csv';
+    state.pendingHistoryFile = null;
+    state.pendingCurrentFile = null;
+    state.demoMode = true;
+    state.historyRevision += 1;
+    state.historyCache.clear();
+    state.strict = true;
+    byId('strictMode').checked = true;
+    refreshSharedColumns();
+    state.selectedColumns = new Set(state.sharedColumns);
+    state.keyColumns = state.sharedColumns.slice();
+    state.results = calculateAudit().results;
+    state.selectedRows = { exact: null, potential: null, new: null };
+    state.lastRunLabel = 'Demo audit preview';
+    renderFileStates();
+    renderColumns();
+    renderResults();
+    setProgress(100);
+    setStatus('Demo data loaded: ' + state.historyRows.length + ' history rows and ' + state.currentRows.length + ' current rows.');
+    activateTab('summary');
+  }
+
+  function parseCsv(text) {
+    const source = String(text || '').replace(/^\uFEFF/, '');
+    const matrix = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < source.length; i += 1) {
+      const char = source[i];
+      if (quoted) {
+        if (char === '"' && source[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else if (char === '"') {
+          quoted = false;
+        } else {
+          cell += char;
+        }
+      } else if (char === '"') {
+        quoted = true;
+      } else if (char === ',') {
+        row.push(cell);
+        cell = '';
+      } else if (char === '\r' || char === '\n') {
+        if (char === '\r' && source[i + 1] === '\n') i += 1;
+        row.push(cell);
+        if (row.some(function (value) { return value.trim() !== ''; })) matrix.push(row);
+        row = [];
+        cell = '';
+      } else {
+        cell += char;
+      }
+    }
+    if (quoted) throw new Error('The CSV file contains an unfinished quoted value.');
+    if (cell !== '' || row.length) {
+      row.push(cell);
+      if (row.some(function (value) { return value.trim() !== ''; })) matrix.push(row);
+    }
+    if (matrix.length < 2) throw new Error('The CSV file needs a header and at least one data row.');
+    const columns = matrix.shift().map(function (name) { return name.trim(); });
+    if (columns.some(function (name) { return !name; })) throw new Error('Every CSV column needs a header.');
+    if (new Set(columns).size !== columns.length) throw new Error('CSV column headers must be unique.');
+    const rows = matrix.map(function (values) {
+      const data = {};
+      columns.forEach(function (name, index) { data[name] = values[index] === undefined ? '' : values[index]; });
+      return data;
+    });
+    return { columns: columns, rows: rows };
+  }
+
+  async function loadCsvFile(kind) {
+    if (state.busy) return;
+    const pendingName = kind === 'history' ? 'pendingHistoryFile' : 'pendingCurrentFile';
+    const file = state[pendingName];
+    if (!file) {
+      notify('Choose a ' + kind + ' CSV file with Browse first.', true);
+      return;
+    }
+    if (!/\.csv$/i.test(file.name)) {
+      notify('This HTML prototype reads CSV files. Use the full desktop app for Excel files.', true);
+      return;
+    }
+    try {
+      const parsed = parseCsv(await file.text());
+      if (kind === 'history') {
+        state.historyRows = parsed.rows;
+        state.historyColumns = parsed.columns;
+        state.historyLabel = file.name;
+        state.historyRevision += 1;
+        state.historyCache.clear();
+      } else {
+        state.currentRows = parsed.rows;
+        state.currentColumns = parsed.columns;
+        state.currentLabel = file.name;
+      }
+      state[pendingName] = null;
+      state.demoMode = false;
+      state.results = [];
+      state.selectedRows = { exact: null, potential: null, new: null };
+      state.lastRunLabel = 'Awaiting audit';
+      refreshSharedColumns();
+      renderFileStates();
+      renderColumns();
+      renderResults();
+      setProgress(0);
+      setStatus((kind === 'history' ? 'History' : 'Current') + ' data loaded: ' + parsed.rows.length + ' records.');
+      notify(file.name + ' loaded.');
+    } catch (error) {
+      notify('Could not load CSV: ' + error.message, true);
+      setStatus('Error loading ' + kind + ' data: ' + error.message);
+    }
+  }
+
+  function displayValue(row, column) {
+    return column ? String(row[column] === undefined || row[column] === null ? '' : row[column]) : '';
+  }
+
+  function inferRoles(columns) {
+    const normalized = columns.map(function (name) {
+      return { name: name, key: name.toLowerCase().replace(/[_-]+/g, ' ') };
+    });
+    function find(test, except) {
+      const item = normalized.find(function (entry) { return entry.name !== except && test.test(entry.key); });
+      return item ? item.name : null;
+    }
+    const vendorId = find(/(vendor|supplier|party|payee).*(id|code|number|no\b)/);
+    const vendorName = find(/(vendor|supplier|party|payee).*(name|description)/, vendorId)
+      || find(/\bname\b/, vendorId);
+    const invoice = find(/invoice|reference|\bref\b|document|\bdoc\b|\bbill\b/, vendorId)
+      || find(/(^|\s)(number|no)(\s|$)/, vendorId);
+    const amount = find(/amount|\bamt\b|total|value|price|gross|net/);
+    const date = find(/date|\bdt\b|\bday\b|due/);
+    const scope = normalized.filter(function (entry) {
+      return entry.name !== vendorId && /division|entity|company|branch|plant|site|region|business unit/.test(entry.key);
+    }).map(function (entry) { return entry.name; });
+    return {
+      invoice: invoice,
+      vendorId: vendorId || find(/^(code|account|acct)$/),
+      vendorName: vendorName,
+      amount: amount,
+      date: date,
+      scope: scope
+    };
+  }
+
+  function canonicalId(value) {
+    const normalized = String(value || '').trim().toLowerCase()
+      .replace(/\.0+$/, '')
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/[oil]/g, function (char) { return char === 'o' ? '0' : '1'; });
+    return normalized.replace(/^0+(?=.)/, '');
+  }
+
+  function canonicalCode(value) {
+    return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function canonicalName(value) {
+    return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  }
+
+  function amountCents(value) {
+    let text = String(value === undefined || value === null ? '' : value).trim();
+    if (!text) return null;
+    text = text.replace(/[,\s₹$£€]/g, '').replace(/^\((.*)\)$/, '-$1');
+    const number = Number(text);
+    return Number.isFinite(number) ? Math.round(Math.abs(number) * 100) : null;
+  }
+
+  function dateKey(value) {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+    const parsed = new Date(text);
+    return Number.isNaN(parsed.getTime()) ? text.toLowerCase() : parsed.toISOString().slice(0, 10);
+  }
+
+  function normalizeRow(row, roles) {
+    const invoiceRaw = displayValue(row, roles.invoice);
+    return {
+      invoice: canonicalId(invoiceRaw),
+      invoiceBenign: invoiceRaw.toUpperCase().replace(/[ (),.]/g, ''),
+      vendorId: canonicalCode(displayValue(row, roles.vendorId)),
+      vendorName: canonicalName(displayValue(row, roles.vendorName)),
+      amount: roles.amount ? amountCents(displayValue(row, roles.amount)) : null,
+      date: dateKey(displayValue(row, roles.date)),
+      scope: roles.scope.map(function (column) { return canonicalCode(displayValue(row, column)); }).join('|')
+    };
+  }
+
+  function editDistance(a, b) {
+    const rows = a.length + 1;
+    const cols = b.length + 1;
+    const grid = Array.from({ length: rows }, function () { return Array(cols).fill(0); });
+    for (let i = 0; i < rows; i += 1) grid[i][0] = i;
+    for (let j = 0; j < cols; j += 1) grid[0][j] = j;
+    for (let i = 1; i < rows; i += 1) {
+      for (let j = 1; j < cols; j += 1) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        grid[i][j] = Math.min(
+          grid[i - 1][j] + 1,
+          grid[i][j - 1] + 1,
+          grid[i - 1][j - 1] + cost
+        );
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          grid[i][j] = Math.min(grid[i][j], grid[i - 2][j - 2] + 1);
+        }
+      }
+    }
+    return grid[a.length][b.length];
+  }
+
+  function similarity(a, b) {
+    if (!a || !b) return 0;
+    return 1 - editDistance(a, b) / Math.max(a.length, b.length);
+  }
+
+  function sequentialInvoices(a, b) {
+    const first = /^(.*?)(\d+)$/.exec(a);
+    const second = /^(.*?)(\d+)$/.exec(b);
+    return Boolean(first && second && first[1] === second[1]
+      && Math.abs(Number(first[2]) - Number(second[2])) <= 5);
+  }
+
+  function classifyPair(current, history, roles) {
+    if (current.scope !== history.scope || !current.invoice || !history.invoice) return null;
+    const sameInvoice = current.invoice === history.invoice;
+    const distance = sameInvoice ? 0 : editDistance(current.invoice, history.invoice);
+    const invoiceSimilarity = 1 - distance / Math.max(current.invoice.length, history.invoice.length);
+    const idsKnown = Boolean(current.vendorId && history.vendorId);
+    const namesKnown = Boolean(current.vendorName && history.vendorName);
+    const idEqual = idsKnown && current.vendorId === history.vendorId;
+    const nameEqual = namesKnown && current.vendorName === history.vendorName;
+    const nameSimilarity = namesKnown ? similarity(current.vendorName, history.vendorName) : 0;
+    const vendorKnown = idsKnown || namesKnown;
+    const vendorIdentical = (!idsKnown || idEqual) && (!namesKnown || nameEqual);
+    const vendorOkay = !vendorKnown || idEqual || nameEqual || nameSimilarity >= 0.7;
+    const hasAmount = Boolean(roles.amount);
+    const amountKnown = current.amount !== null && history.amount !== null;
+    const amountEqual = hasAmount ? amountKnown && current.amount === history.amount : true;
+    const amountGap = amountKnown ? Math.abs(current.amount - history.amount) : Infinity;
+    const amountBase = amountKnown ? Math.max(current.amount, history.amount, 1) : 1;
+    const dateEqual = Boolean(current.date && history.date && current.date === history.date);
+    const dateCompatible = !roles.date || !current.date || !history.date || dateEqual;
+    const idLabel = roles.invoice || 'identifier';
+    const amountLabel = roles.amount || 'amount';
+    const vendorLabel = roles.vendorName || roles.vendorId || 'party';
+
+    if (sameInvoice && current.invoiceBenign === history.invoiceBenign
+      && amountEqual && vendorIdentical && dateCompatible) {
+      return {
+        status: STATUS.exact,
+        score: 1,
+        reason: 'T1: same ' + vendorLabel + ', identical ' + idLabel + ', identical ' + amountLabel
+      };
+    }
+
+    if (sameInvoice && ((vendorKnown && vendorOkay) || (hasAmount && amountEqual))) {
+      if (state.strict && hasAmount && (!amountKnown || amountGap > .01 * amountBase + 1)) return null;
+      const changes = [];
+      if (current.invoiceBenign !== history.invoiceBenign) changes.push('identifier formatting changed');
+      if (hasAmount && !amountEqual) changes.push(amountLabel + ' changed');
+      if (vendorKnown && !vendorIdentical) changes.push(vendorLabel + ' changed');
+      if (roles.date && !dateCompatible) changes.push(roles.date + ' changed');
+      return {
+        status: STATUS.potential,
+        score: .98,
+        reason: 'T2: identical ' + idLabel + ' (canonical); ' + (changes.join(', ') || 'metadata changed')
+      };
+    }
+
+    if (vendorKnown && vendorOkay && amountEqual && invoiceSimilarity >= .75) {
+      if (state.strict && (distance > 1 || (roles.date && !dateEqual)
+        || sequentialInvoices(current.invoice, history.invoice))) return null;
+      return {
+        status: STATUS.potential,
+        score: Math.max(.8, .95 * invoiceSimilarity),
+        reason: 'T3: ' + idLabel + ' near-identical (sim=' + invoiceSimilarity.toFixed(2)
+          + ') + identical ' + amountLabel
+      };
+    }
+
+    if (!state.strict && vendorKnown && vendorOkay && amountKnown && amountGap <= .05 * amountBase + 1
+      && invoiceSimilarity >= .875 && !sequentialInvoices(current.invoice, history.invoice)) {
+      return {
+        status: STATUS.potential,
+        score: Math.max(.8, .9 * invoiceSimilarity),
+        reason: 'T4: ' + idLabel + ' near-identical (sim=' + invoiceSimilarity.toFixed(2)
+          + ') + ' + amountLabel + ' within 5%'
+      };
+    }
+    if (!state.strict && namesKnown && nameSimilarity >= .95
+      && invoiceSimilarity >= .875 && !sequentialInvoices(current.invoice, history.invoice)) {
+      return {
+        status: STATUS.potential,
+        score: Math.max(.8, .85 * invoiceSimilarity),
+        reason: 'T5: ' + idLabel + ' near-identical, same ' + vendorLabel + ', ' + amountLabel + ' changed'
+      };
+    }
+    if (!state.strict && vendorKnown && vendorOkay && amountEqual && dateEqual) {
+      return {
+        status: STATUS.potential,
+        score: .8,
+        reason: 'T6: same ' + vendorLabel + ', same date, identical ' + amountLabel
+          + ', different ' + idLabel
+      };
+    }
+    return null;
+  }
+
+  function indexKey(scope, value) {
+    return scope + '\u001f' + String(value);
+  }
+
+  function addIndex(map, key, index) {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(index);
+  }
+
+  function indexHistory(rows) {
+    const indexes = {
+      invoice: new Map(),
+      vendorId: new Map(),
+      vendorName: new Map(),
+      amount: new Map(),
+      prefix: new Map()
+    };
+    rows.forEach(function (row, index) {
+      if (row.invoice) {
+        addIndex(indexes.invoice, indexKey(row.scope, row.invoice), index);
+        addIndex(indexes.prefix, indexKey(row.scope, row.invoice.slice(0, 8)), index);
+      }
+      if (row.vendorId) addIndex(indexes.vendorId, indexKey(row.scope, row.vendorId), index);
+      if (row.vendorName) addIndex(indexes.vendorName, indexKey(row.scope, row.vendorName), index);
+      if (row.amount !== null) addIndex(indexes.amount, indexKey(row.scope, row.amount), index);
+    });
+    return indexes;
+  }
+
+  function getNormalizedHistory(roles) {
+    const key = state.historyRevision + '|' + JSON.stringify(state.keyColumns);
+    if (state.historyCache.has(key)) {
+      return { data: state.historyCache.get(key), reused: true };
+    }
+    const rows = state.historyRows.map(function (row) { return normalizeRow(row, roles); });
+    const data = { rows: rows, indexes: indexHistory(rows) };
+    state.historyCache.set(key, data);
+    return { data: data, reused: false };
+  }
+
+  function findCandidates(current, indexes) {
+    const found = new Set();
+    function collect(map, value) {
+      if (value === null || value === '') return;
+      const matches = map.get(indexKey(current.scope, value)) || [];
+      matches.forEach(function (index) { found.add(index); });
+    }
+    collect(indexes.invoice, current.invoice);
+    collect(indexes.prefix, current.invoice ? current.invoice.slice(0, 8) : '');
+    collect(indexes.vendorId, current.vendorId);
+    collect(indexes.vendorName, current.vendorName);
+    collect(indexes.amount, current.amount);
+    return Array.from(found);
+  }
+
+  function calculateAudit() {
+    const roles = inferRoles(state.keyColumns);
+    const cached = getNormalizedHistory(roles);
+    let candidateCount = 0;
+    const results = state.currentRows.map(function (raw, currentIndex) {
+      const current = normalizeRow(raw, roles);
+      const candidates = findCandidates(current, cached.data.indexes);
+      candidateCount += candidates.length;
+      const matches = [];
+      candidates.forEach(function (historyIndex) {
+        const verdict = classifyPair(current, cached.data.rows[historyIndex], roles);
+        if (verdict) matches.push(Object.assign({ historyIndex: historyIndex }, verdict));
+      });
+      matches.sort(function (a, b) {
+        const aRank = a.status === STATUS.exact ? 2 : 1;
+        const bRank = b.status === STATUS.exact ? 2 : 1;
+        return bRank - aRank || b.score - a.score;
+      });
+      const best = matches[0];
+      return Object.assign({}, raw, {
+        Match_Status: best ? best.status : STATUS.new,
+        Similarity_Score: best ? Number(best.score.toFixed(4)) : 0,
+        Match_Reason: best ? best.reason : 'no duplicate signature found',
+        Matching_History_Index: best ? [best.historyIndex] : [],
+        Top_K_Indices: matches.slice(0, 5).map(function (match) { return match.historyIndex; }),
+        Top_K_Scores: matches.slice(0, 5).map(function (match) { return Number(match.score.toFixed(4)); }),
+        _currentIndex: currentIndex
+      });
+    });
+    return { results: results, roles: roles, cacheReused: cached.reused, candidateCount: candidateCount };
+  }
+
+  function pause(ms) {
+    return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  async function runAudit() {
+    if (state.busy) return;
+    if (!state.historyRows.length) return notify('Load history data first.', true);
+    if (!state.currentRows.length) return notify('Load current data first.', true);
+    if (!state.keyColumns.length) return notify('Select columns and click Save Selection first.', true);
+    if (!state.sharedColumns.length) return notify('The files have no shared columns to match.', true);
+    setBusy(true);
+    try {
+      setProgress(7);
+      setStatus('Profiling selected columns...');
+      await pause(180);
+      setProgress(30);
+      setStatus('Normalizing current and history records...');
+      await pause(190);
+      setProgress(58);
+      setStatus('Finding and scoring candidate matches...');
+      const audit = calculateAudit();
+      await pause(250);
+      state.results = audit.results;
+      state.selectedRows = { exact: null, potential: null, new: null };
+      state.lastRunLabel = state.demoMode ? 'Demo audit complete' : 'CSV preview audit complete';
+      setProgress(86);
+      renderResults();
+      await pause(140);
+      setProgress(100);
+      const exact = countStatus(STATUS.exact);
+      const potential = countStatus(STATUS.potential);
+      const fresh = countStatus(STATUS.new);
+      setStatus('Audit complete: ' + exact + ' exact, ' + potential + ' potential, ' + fresh
+        + ' new · ' + audit.candidateCount + ' candidate pairs'
+        + (audit.cacheReused ? ' · history cache reused.' : '.'));
+      notify('Audit complete. Review the result tabs.');
+      activateTab('summary');
+    } catch (error) {
+      setStatus('Audit failed: ' + error.message);
+      notify('Audit failed: ' + error.message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function countStatus(status) {
+    return state.results.filter(function (row) { return row.Match_Status === status; }).length;
+  }
+
+  function renderSummary() {
+    const total = state.results.length;
+    const counts = [
+      { key: 'exact', label: 'Exact matches', count: countStatus(STATUS.exact), color: '#2f9b78' },
+      { key: 'potential', label: 'Potential duplicates', count: countStatus(STATUS.potential), color: '#e7953c' },
+      { key: 'new', label: 'New entries', count: countStatus(STATUS.new), color: '#4b8fd1' }
+    ];
+    byId('summaryRunLabel').textContent = state.lastRunLabel;
+    byId('totalRecords').textContent = total;
+    counts.forEach(function (item) {
+      const title = item.key[0].toUpperCase() + item.key.slice(1);
+      byId(item.key + 'Summary').textContent = item.count;
+      byId(item.key + 'Percent').textContent = total ? (item.count / total * 100).toFixed(1) + '%' : '0%';
+      byId('tabCount' + title).textContent = item.count;
+      byId('count' + title).textContent = item.count + (item.count === 1 ? ' record' : ' records');
+    });
+    const max = Math.max(1, counts[0].count, counts[1].count, counts[2].count);
+    const chart = byId('chartBars');
+    chart.replaceChildren();
+    chart.setAttribute('aria-label', 'Exact matches ' + counts[0].count + ', potential duplicates '
+      + counts[1].count + ', new entries ' + counts[2].count);
+    counts.forEach(function (item) {
+      const group = document.createElement('div');
+      group.className = 'bar-group';
+      const scale = document.createElement('div');
+      scale.className = 'bar-scale';
+      scale.style.setProperty('--bar-height', Math.max(4, Math.round(item.count / max * 168)) + 'px');
+      scale.style.setProperty('--bar-color', item.color);
+      const number = document.createElement('span');
+      number.className = 'bar-number';
+      number.textContent = item.count;
+      const fill = document.createElement('div');
+      fill.className = 'bar-fill';
+      scale.append(number, fill);
+      const label = document.createElement('span');
+      label.className = 'bar-label';
+      label.textContent = item.label;
+      group.append(scale, label);
+      chart.appendChild(group);
+    });
+  }
+
+  function statusClass(status) {
+    return status === STATUS.exact ? 'exact' : status === STATUS.potential ? 'potential' : 'new';
+  }
+
+  function statusPill(status) {
+    const pill = document.createElement('span');
+    pill.className = 'status-pill ' + statusClass(status);
+    pill.textContent = status;
+    return pill;
+  }
+
+  function renderTable(tab) {
+    const tableId = tab === 'exact' ? 'tableExact' : tab === 'potential' ? 'tablePotential' : 'tableNew';
+    const status = STATUS[tab];
+    const table = byId(tableId);
+    table.replaceChildren();
+    const columns = ['View_History_Match', 'Match_Status', 'Similarity_Score', 'Match_Reason']
+      .concat(state.currentColumns.filter(function (name) {
+        return !['Match_Status', 'Similarity_Score', 'Match_Reason', 'View_History_Match'].includes(name);
+      }));
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    columns.forEach(function (name) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = name === 'View_History_Match' ? 'View History Match' : name;
+      headerRow.appendChild(th);
+    });
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    const rows = state.results.filter(function (row) { return row.Match_Status === status; });
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.className = 'empty-table';
+      td.colSpan = columns.length;
+      td.textContent = state.results.length
+        ? 'No ' + (tab === 'new' ? 'new entries' : tab === 'exact' ? 'exact matches' : 'potential duplicates') + ' in this audit.'
+        : 'Run an audit to see results here.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+    rows.forEach(function (row) {
+      const tr = document.createElement('tr');
+      tr.tabIndex = 0;
+      tr.dataset.currentIndex = String(row._currentIndex);
+      tr.setAttribute('aria-selected', String(state.selectedRows[tab] === row._currentIndex));
+      if (state.selectedRows[tab] === row._currentIndex) tr.classList.add('selected');
+      tr.addEventListener('click', function () { selectResultRow(tab, row._currentIndex); });
+      tr.addEventListener('dblclick', function () { openDetail(row._currentIndex); });
+      tr.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') openDetail(row._currentIndex);
+        if (event.key === ' ') {
+          event.preventDefault();
+          selectResultRow(tab, row._currentIndex);
+        }
+      });
+      columns.forEach(function (name) {
+        const td = document.createElement('td');
+        if (name === 'View_History_Match') {
+          if (row.Matching_History_Index.length) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'view-row-button';
+            button.textContent = '▶ View [' + row.Matching_History_Index.join(', ') + ']';
+            button.addEventListener('click', function (event) {
+              event.stopPropagation();
+              selectResultRow(tab, row._currentIndex);
+              openDetail(row._currentIndex);
+            });
+            td.appendChild(button);
+          } else {
+            td.textContent = '—';
+          }
+        } else if (name === 'Match_Status') {
+          td.appendChild(statusPill(row.Match_Status));
+        } else if (name === 'Similarity_Score') {
+          td.className = 'score-cell';
+          td.textContent = Number(row.Similarity_Score).toFixed(4);
+        } else {
+          const value = row[name] === undefined || row[name] === null ? '' : String(row[name]);
+          td.textContent = value;
+          td.title = value;
+          if (name === 'Match_Reason') td.className = 'reason-cell';
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+  }
+
+  function selectResultRow(tab, currentIndex) {
+    state.selectedRows[tab] = currentIndex;
+    const tableId = tab === 'exact' ? 'tableExact' : tab === 'potential' ? 'tablePotential' : 'tableNew';
+    byId(tableId).querySelectorAll('tbody tr').forEach(function (row) {
+      const selected = Number(row.dataset.currentIndex) === currentIndex;
+      row.classList.toggle('selected', selected);
+      row.setAttribute('aria-selected', String(selected));
+    });
+  }
+
+  function renderResults() {
+    renderSummary();
+    renderTable('exact');
+    renderTable('potential');
+    renderTable('new');
+    byId('resultsBadge').textContent = state.results.length
+      ? state.results.length + ' records audited' : 'No audit yet';
+    document.querySelectorAll('[data-export]').forEach(function (button) {
+      const group = button.dataset.export;
+      button.disabled = group === 'all' ? !state.results.length : !countStatus(STATUS[group]);
+    });
+  }
+
+  function activateTab(tab) {
+    if (!TABS.includes(tab)) return;
+    state.activeTab = tab;
+    TABS.forEach(function (name) {
+      const active = name === tab;
+      const button = byId('tab-' + name);
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+      byId('panel-' + name).hidden = !active;
+    });
+  }
+
+  function createRecordTable(data, historyIndex) {
+    const table = document.createElement('table');
+    table.className = 'record-table';
+    const tbody = document.createElement('tbody');
+    const entries = historyIndex === undefined
+      ? Object.entries(data) : [['_history_index', historyIndex]].concat(Object.entries(data));
+    entries.forEach(function (entry) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = entry[0] === '_history_index' ? 'History Index' : entry[0];
+      const td = document.createElement('td');
+      td.textContent = Array.isArray(entry[1]) ? JSON.stringify(entry[1]) : String(entry[1] === null ? '' : entry[1]);
+      tr.append(th, td);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function openDetail(currentIndex) {
+    const result = state.results[currentIndex];
+    if (!result) return notify('Could not resolve this row to a result.', true);
+    const indices = Array.from(new Set(result.Matching_History_Index.concat(result.Top_K_Indices)))
+      .filter(function (index) { return Number.isInteger(index) && index >= 0 && index < state.historyRows.length; });
+    if (!indices.length) return notify('This new entry has no matching history record.', true);
+    byId('detailSubtitle').textContent = 'Current row ' + (currentIndex + 1) + ' from ' + state.currentLabel
+      + ' · history from ' + state.historyLabel;
+    const meta = byId('detailMeta');
+    meta.replaceChildren();
+    const status = statusPill(result.Match_Status);
+    const score = document.createElement('span');
+    score.textContent = 'Score: ' + Number(result.Similarity_Score).toFixed(4);
+    const divider = document.createElement('span');
+    divider.className = 'meta-divider';
+    const matches = document.createElement('span');
+    matches.textContent = 'Matched history indices: [' + indices.join(', ') + ']';
+    meta.append(status, divider, score, matches);
+    byId('detailReason').textContent = 'Why flagged: ' + result.Match_Reason;
+    const currentRecord = Object.assign({}, state.currentRows[currentIndex], {
+      Match_Status: result.Match_Status,
+      Similarity_Score: Number(result.Similarity_Score).toFixed(4),
+      Match_Reason: result.Match_Reason
+    });
+    byId('currentRecord').replaceChildren(createRecordTable(currentRecord));
+    function showHistory(index) {
+      const tabs = byId('historyRecordTabs');
+      tabs.replaceChildren();
+      if (indices.length > 1) {
+        indices.forEach(function (historyIndex, position) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = historyIndex === index ? 'active' : '';
+          button.textContent = 'History #' + historyIndex + (position === 0 ? ' (best)' : '');
+          button.addEventListener('click', function () { showHistory(historyIndex); });
+          tabs.appendChild(button);
+        });
+      }
+      byId('historyRecord').replaceChildren(createRecordTable(state.historyRows[index], index));
+    }
+    showHistory(indices[0]);
+    byId('detailDialog').showModal();
+  }
+
+  function showInfo(title, content, asPreview) {
+    byId('infoDialogTitle').textContent = title;
+    const body = byId('infoDialogBody');
+    body.replaceChildren();
+    if (asPreview) {
+      const pre = document.createElement('pre');
+      pre.className = 'roles-preview';
+      pre.textContent = content;
+      body.appendChild(pre);
+    } else {
+      content.forEach(function (paragraph) {
+        const p = document.createElement('p');
+        p.textContent = paragraph;
+        body.appendChild(p);
+      });
+    }
+    byId('infoDialog').showModal();
+  }
+
+  function previewColumnRoles() {
+    if (!state.historyRows.length) {
+      showInfo('Column Classification Preview', 'Load history data first.', true);
+      return;
+    }
+    const columns = state.keyColumns.length ? state.keyColumns : state.historyColumns;
+    const roles = inferRoles(columns);
+    const lines = [
+      'Selected columns:',
+      ...columns.map(function (name) { return '  • ' + name; }),
+      '',
+      'Detected roles:',
+      '  Identifier                 → ' + (roles.invoice || '(none detected)'),
+      '  Amount                     → ' + (roles.amount || '(none detected)'),
+      '  Date                       → ' + (roles.date || '(none detected)'),
+      '  Party / entity ID          → ' + (roles.vendorId || '(none detected)'),
+      '  Party / entity name        → ' + (roles.vendorName || '(none detected)'),
+      '  Match within same value    → ' + (roles.scope.length ? roles.scope.join(', ') : '(none detected)'),
+      '',
+      'Prototype role inference uses column names. The full audit engine also profiles data values.'
+    ];
+    showInfo('Column Classification Preview', lines.join('\n'), true);
+  }
+
+  function showAbout() {
+    showInfo('About Duplicate Audit Tool v2', [
+      'This HTML page mirrors the desktop tool’s main workflow: load two datasets, select shared columns, run an audit, review the result tabs, inspect history matches, and export findings.',
+      'This showcase runs locally in your browser. Its matching rules and cache are illustrative. The full desktop application provides the full SQLite audit engine, Excel support, and persistent history cache.',
+      'No cloud service or API key is used by this prototype.'
+    ], false);
+  }
+
+  function openExportDialog() {
+    if (!state.results.length) return notify('Run an audit before saving results.', true);
+    byId('exportDialog').showModal();
+  }
+
+  function csvCell(value) {
+    const text = Array.isArray(value) ? JSON.stringify(value) : String(value === undefined || value === null ? '' : value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  function downloadCsv(filename, columns, rows) {
+    const lines = [columns.map(csvCell).join(',')].concat(rows.map(function (row) {
+      return columns.map(function (name) { return csvCell(row[name]); }).join(',');
+    }));
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportResults(group) {
+    const rows = group === 'all'
+      ? state.results : state.results.filter(function (row) { return row.Match_Status === STATUS[group]; });
+    if (!rows.length) return notify('There are no records in that report.', true);
+    const columns = state.currentColumns.concat([
+      'Match_Status', 'Similarity_Score', 'Match_Reason',
+      'Matching_History_Index', 'Top_K_Indices', 'Top_K_Scores'
+    ]);
+    const names = { all: 'all', exact: 'Exact_match', potential: 'Potential_duplicate', new: 'New_entry' };
+    downloadCsv('audit_results_' + names[group] + '.csv', columns, rows);
+    setStatus('Downloaded ' + rows.length + ' ' + (group === 'all' ? 'audit results' : group + ' results') + ' as CSV.');
+    notify('CSV report downloaded.');
+  }
+
+  function updateHistory() {
+    if (!state.results.length || !state.historyRows.length) {
+      notify('Run an audit before updating history.', true);
+      return;
+    }
+    const fresh = state.results.filter(function (row) { return row.Match_Status === STATUS.new; });
+    if (!fresh.length) return notify('No new entries to add to history.');
+    if (!window.confirm('Add ' + fresh.length + ' new entries to a downloaded history CSV?')) return;
+    const columns = Array.from(new Set(state.historyColumns.concat(state.currentColumns)));
+    const rows = state.historyRows.concat(fresh.map(function (row) {
+      const original = {};
+      state.currentColumns.forEach(function (name) { original[name] = row[name]; });
+      return original;
+    }));
+    downloadCsv('updated_history.csv', columns, rows);
+    state.historyCache.clear();
+    setStatus('Updated history downloaded with ' + fresh.length + ' new entries; prototype cache cleared.');
+    notify('Updated history CSV downloaded.');
+  }
+
+  function resetHistoryCache() {
+    if (!window.confirm('Clear the browser prototype’s history normalization cache?')) return;
+    state.historyCache.clear();
+    setStatus('Prototype history cache cleared. The next run will normalize history again.');
+    notify('Prototype history cache cleared.');
+  }
+
+  function closeMenus() {
+    ['settings', 'help'].forEach(function (name) {
+      byId(name + 'Menu').hidden = true;
+      byId(name + 'MenuButton').setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function toggleMenu(name) {
+    const wasOpen = !byId(name + 'Menu').hidden;
+    closeMenus();
+    if (!wasOpen) {
+      byId(name + 'Menu').hidden = false;
+      byId(name + 'MenuButton').setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  function initialize() {
+    byId('loadDemoButton').addEventListener('click', function () {
+      if (!state.demoMode && (state.historyRows.length || state.currentRows.length)
+        && !window.confirm('Replace the loaded CSV data with demo data?')) return;
+      loadDemoData();
+      notify('Demo data reloaded.');
+    });
+    byId('browseHistoryButton').addEventListener('click', function () {
+      byId('historyFileInput').value = '';
+      byId('historyFileInput').click();
+    });
+    byId('browseCurrentButton').addEventListener('click', function () {
+      byId('currentFileInput').value = '';
+      byId('currentFileInput').click();
+    });
+    byId('historyFileInput').addEventListener('change', function (event) {
+      state.pendingHistoryFile = event.target.files[0] || null;
+      renderFileStates();
+      if (state.pendingHistoryFile) setStatus('Selected history file: ' + state.pendingHistoryFile.name + '. Click Load.');
+    });
+    byId('currentFileInput').addEventListener('change', function (event) {
+      state.pendingCurrentFile = event.target.files[0] || null;
+      renderFileStates();
+      if (state.pendingCurrentFile) setStatus('Selected current file: ' + state.pendingCurrentFile.name + '. Click Load.');
+    });
+    byId('loadHistoryButton').addEventListener('click', function () { loadCsvFile('history'); });
+    byId('loadCurrentButton').addEventListener('click', function () { loadCsvFile('current'); });
+    byId('selectAllButton').addEventListener('click', function () { chooseAllColumns(true); });
+    byId('deselectAllButton').addEventListener('click', function () { chooseAllColumns(false); });
+    byId('saveSelectionButton').addEventListener('click', saveColumnSelection);
+    byId('previewRolesButton').addEventListener('click', previewColumnRoles);
+    byId('runAuditButton').addEventListener('click', runAudit);
+    byId('saveResultsButton').addEventListener('click', openExportDialog);
+    byId('updateHistoryButton').addEventListener('click', updateHistory);
+    byId('resetCacheButton').addEventListener('click', resetHistoryCache);
+    byId('strictMode').addEventListener('change', function (event) {
+      state.strict = event.target.checked;
+      setStatus('Strict mode ' + (state.strict ? 'enabled' : 'disabled') + ' for the next audit.');
+    });
+    byId('settingsMenuButton').addEventListener('click', function (event) {
+      event.stopPropagation();
+      toggleMenu('settings');
+    });
+    byId('helpMenuButton').addEventListener('click', function (event) {
+      event.stopPropagation();
+      toggleMenu('help');
+    });
+    document.querySelectorAll('[data-action]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        const action = button.dataset.action;
+        closeMenus();
+        if (action === 'preview-roles') previewColumnRoles();
+        if (action === 'reset-cache') resetHistoryCache();
+        if (action === 'about') showAbout();
+      });
+    });
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('.menu-wrap')) closeMenus();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeMenus();
+    });
+    document.querySelectorAll('.result-tab').forEach(function (button) {
+      button.addEventListener('click', function () { activateTab(button.dataset.tab); });
+      button.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const next = TABS[(TABS.indexOf(button.dataset.tab) + step + TABS.length) % TABS.length];
+        activateTab(next);
+        byId('tab-' + next).focus();
+      });
+    });
+    document.querySelectorAll('.view-selection').forEach(function (button) {
+      button.addEventListener('click', function () {
+        const index = state.selectedRows[button.dataset.view];
+        if (index === null) return notify('Select a result row first.', true);
+        openDetail(index);
+      });
+    });
+    document.querySelectorAll('[data-close-dialog]').forEach(function (button) {
+      button.addEventListener('click', function () { button.closest('dialog').close(); });
+    });
+    document.querySelectorAll('[data-export]').forEach(function (button) {
+      button.addEventListener('click', function () { exportResults(button.dataset.export); });
+    });
+    loadDemoData();
+  }
+
+  initialize();
+})();
+
+document.getElementById('printArchitecture').addEventListener('click', function () { window.print(); });
+</script>
+</body>
+</html>
