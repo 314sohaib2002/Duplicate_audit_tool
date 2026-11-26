@@ -2,3 +2,10 @@
 __pycache__/
 DuplicateAuditTool_ClientDemo/
 DuplicateAuditTool_source/disassembly/
+DATA/
+.local/
+DuplicateAuditTool_source/dat_v2_audit.db*
+DAT-pinewood/
+data-iv/*.xlsx
+data-iv/structured_data*/
+data-iv/duplicate_check_results*/

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Duplicate Audit Tool v2 — HTML prototype</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <rect x="10" y="8" width="25" height="29" rx="3" stroke="currentColor" stroke-width="2.5"/>
+            <path d="M17 15h12M17 21h12M17 27h8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M15 37h20a3 3 0 0 0 3-3V16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="35" cy="34" r="8" fill="#77D8C7" stroke="#173C48" stroke-width="2"/>
+            <path d="m31.7 34 2.2 2.2 4.3-4.6" stroke="#173C48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Duplicate Audit Tool <span>v2</span></h1>
+          <p>Offline duplicate detection · SQL audit workflow</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="header-badge"><span class="online-dot" aria-hidden="true"></span> HTML prototype</span>
+        <button type="button" id="loadDemoButton" class="button button-header">Reload demo data</button>
+      </div>
+    </header>
+
+    <nav class="menu-bar" aria-label="Application menu">
+      <div class="menu-wrap">
+        <button type="button" id="settingsMenuButton" class="menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="settingsMenu">Settings <span aria-hidden="true">⌄</span></button>
+        <div id="settingsMenu" class="menu-popover" hidden>
+          <button type="button" data-action="preview-roles">Preview Column Roles...</button>
+          <div class="menu-separator"></div>
+          <button type="button" data-action="reset-cache">Reset History Cache (SQL)</button>
+        </div>
+      </div>
+      <div class="menu-wrap">
+        <button type="button" id="helpMenuButton" class="menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenu">Help <span aria-hidden="true">⌄</span></button>
+        <div id="helpMenu" class="menu-popover" hidden>
+          <button type="button" data-action="about">About</button>
+        </div>
+      </div>
+      <span class="menu-context">Local browser showcase</span>
+    </nav>
+
+    <main class="workspace">
+      <div class="prototype-note" role="note">
+        <span class="note-icon" aria-hidden="true">i</span>
+        <div><strong>Interactive UI prototype</strong><span>Demo data is ready to explore. This page uses illustrative matching and reads CSV; the Python app provides Excel and the full SQLite engine.</span></div>
+      </div>
+
+      <section class="panel" aria-labelledby="uploadHeading">
+        <div class="panel-heading">
+          <div><h2 id="uploadHeading">Data Upload</h2><p>Choose the historical ledger and the current records to audit.</p></div>
+        </div>
+        <div class="panel-body upload-grid">
+          <label for="historyPath">History Data:</label>
+          <input id="historyPath" class="path-input" type="text" readonly placeholder="Choose a history CSV file">
+          <button type="button" id="browseHistoryButton" class="button button-secondary">Browse</button>
+          <button type="button" id="loadHistoryButton" class="button button-secondary">Load</button>
+          <span id="historyFileState" class="file-state">Not loaded</span>
+
+          <label for="currentPath">Current Data:</label>
+          <input id="currentPath" class="path-input" type="text" readonly placeholder="Choose a current CSV file">
+          <button type="button" id="browseCurrentButton" class="button button-secondary">Browse</button>
+          <button type="button" id="loadCurrentButton" class="button button-secondary">Load</button>
+          <span id="currentFileState" class="file-state">Not loaded</span>
+        </div>
+        <input id="historyFileInput" type="file" accept=".csv,text/csv" hidden>
+        <input id="currentFileInput" type="file" accept=".csv,text/csv" hidden>
+      </section>
+
+      <section class="panel" aria-labelledby="columnsHeading">
+        <div class="panel-heading">
+          <div><h2 id="columnsHeading">Column Selection</h2><p>Select shared columns for matching, then save the selection.</p></div>
+          <span id="sharedColumnBadge" class="section-badge">Load both files</span>
+        </div>
+        <div class="panel-body">
+          <p class="field-label">Select columns for matching:</p>
+          <div id="columnList" class="column-list" role="group" aria-label="Shared columns for matching"></div>
+          <div class="column-actions">
+            <button type="button" id="selectAllButton" class="button button-secondary">Select All</button>
+            <button type="button" id="deselectAllButton" class="button button-secondary">Deselect All</button>
+            <button type="button" id="saveSelectionButton" class="button button-secondary">Save Selection</button>
+            <button type="button" id="previewRolesButton" class="button button-secondary">Preview Roles</button>
+            <span id="selectionState" class="selection-state">No columns selected</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="controlsHeading">
+        <div class="panel-heading"><div><h2 id="controlsHeading">Process Controls</h2><p>Run an audit and export or update the reviewed data.</p></div></div>
+        <div class="panel-body">
+          <div class="process-actions">
+            <button type="button" id="runAuditButton" class="button button-primary"><span class="play-icon" aria-hidden="true">▶</span> Run Audit</button>
+            <button type="button" id="saveResultsButton" class="button button-secondary">Save Results</button>
+            <button type="button" id="updateHistoryButton" class="button button-secondary">Update History</button>
+            <button type="button" id="resetCacheButton" class="button button-secondary">Reset History Cache</button>
+            <label class="strict-option"><input id="strictMode" type="checkbox" checked><span>Strict mode <small>(fewer false positives)</small></span></label>
+          </div>
+          <div class="progress-row">
+            <progress id="auditProgress" max="100" value="0">0%</progress>
+            <span id="progressPercent" class="progress-percent">0%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="panel-heading">
+          <div><h2 id="resultsHeading">Results</h2><p>Review the summary, flagged rows, and matching history records.</p></div>
+          <span id="resultsBadge" class="section-badge">No audit yet</span>
+        </div>
+        <div class="result-tabs" role="tablist" aria-label="Audit result categories">
+          <button type="button" id="tab-summary" class="result-tab active" role="tab" aria-controls="panel-summary" aria-selected="true" data-tab="summary">Summary</button>
+          <button type="button" id="tab-exact" class="result-tab" role="tab" aria-controls="panel-exact" aria-selected="false" data-tab="exact">Exact Matches <span id="tabCountExact" class="tab-count">0</span></button>
+          <button type="button" id="tab-potential" class="result-tab" role="tab" aria-controls="panel-potential" aria-selected="false" data-tab="potential">Potential Duplicates <span id="tabCountPotential" class="tab-count">0</span></button>
+          <button type="button" id="tab-new" class="result-tab" role="tab" aria-controls="panel-new" aria-selected="false" data-tab="new">New Entries <span id="tabCountNew" class="tab-count">0</span></button>
+        </div>
+
+        <div id="panel-summary" class="tab-panel" role="tabpanel" aria-labelledby="tab-summary">
+          <div class="summary-title-row">
+            <div><h3>Duplicate Audit Summary</h3><p>Current records grouped by audit outcome</p></div>
+            <span id="summaryRunLabel" class="summary-run-label">Awaiting audit</span>
+          </div>
+          <div class="summary-layout">
+            <div class="chart-card">
+              <div class="chart-title"><span>Records by status</span><span class="chart-unit">Count</span></div>
+              <div class="chart-plot"><div id="chartBars" class="chart-bars" aria-label="Audit results bar chart"></div></div>
+            </div>
+            <div class="summary-side">
+              <div class="total-card"><span>Total Records</span><strong id="totalRecords">0</strong><small>Current file entries audited</small></div>
+              <div class="summary-breakdown">
+                <div><span class="legend-dot exact-dot"></span><span>Exact matches</span><strong id="exactSummary">0</strong><small id="exactPercent">0%</small></div>
+                <div><span class="legend-dot potential-dot"></span><span>Potential duplicates</span><strong id="potentialSummary">0</strong><small id="potentialPercent">0%</small></div>
+                <div><span class="legend-dot new-dot"></span><span>New entries</span><strong id="newSummary">0</strong><small id="newPercent">0%</small></div>
+              </div>
+              <p class="summary-tip">Open a result tab and double-click a row to compare it with its matching history record.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-exact" class="tab-panel" role="tabpanel" aria-labelledby="tab-exact" hidden>
+          <div class="table-topline"><div><h3>Exact Matches</h3><p>Current records that match a historical record.</p></div><span id="countExact" class="record-count">0 records</span></div>
+          <div class="table-scroll"><table id="tableExact" class="result-table"></table></div>
+          <div class="table-help"><span>Tip: double-click a row to see the matched history entry and why it was flagged.</span><button type="button" class="button button-secondary view-selection" data-view="exact">View History Match</button></div>
+        </div>
+        <div id="panel-potential" class="tab-panel" role="tabpanel" aria-labelledby="tab-potential" hidden>
+          <div class="table-topline"><div><h3>Potential Duplicates</h3><p>Review these possible duplicate or manipulated records.</p></div><span id="countPotential" class="record-count">0 records</span></div>
+          <div class="table-scroll"><table id="tablePotential" class="result-table"></table></div>
+          <div class="table-help"><span>Tip: double-click a row to see the matched history entry and why it was flagged.</span><button type="button" class="button button-secondary view-selection" data-view="potential">View History Match</button></div>
+        </div>
+        <div id="panel-new" class="tab-panel" role="tabpanel" aria-labelledby="tab-new" hidden>
+          <div class="table-topline"><div><h3>New Entries</h3><p>No duplicate signature was found in the selected history.</p></div><span id="countNew" class="record-count">0 records</span></div>
+          <div class="table-scroll"><table id="tableNew" class="result-table"></table></div>
+          <div class="table-help"><span>New entries have no matching history record.</span><button type="button" class="button button-secondary view-selection" data-view="new">View History Match</button></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="status-bar"><span class="status-light" aria-hidden="true"></span><span id="statusText" role="status">Ready (offline prototype)</span><span id="statusContext">Local browser</span></footer>
+  </div>
+
+  <dialog id="infoDialog" class="app-dialog info-dialog" aria-labelledby="infoDialogTitle">
+    <div class="dialog-header"><h2 id="infoDialogTitle"></h2><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div id="infoDialogBody" class="dialog-body"></div>
+    <div class="dialog-footer"><button type="button" class="button button-primary" data-close-dialog>Close</button></div>
+  </dialog>
+
+  <dialog id="detailDialog" class="app-dialog detail-dialog" aria-labelledby="detailDialogTitle">
+    <div class="dialog-header"><div><h2 id="detailDialogTitle">Duplicate Detail — current vs history</h2><p id="detailSubtitle"></p></div><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <div id="detailMeta" class="detail-meta"></div>
+      <p id="detailReason" class="detail-reason"></p>
+      <div class="record-panels">
+        <section class="record-panel"><h3>Current Record</h3><div id="currentRecord"></div></section>
+        <section class="record-panel"><h3>Matched History Record(s)</h3><div id="historyRecordTabs" class="history-record-tabs"></div><div id="historyRecord"></div></section>
+      </div>
+    </div>
+    <div class="dialog-footer"><button type="button" class="button button-primary" data-close-dialog>Close</button></div>
+  </dialog>
+
+  <dialog id="exportDialog" class="app-dialog export-dialog" aria-labelledby="exportDialogTitle">
+    <div class="dialog-header"><h2 id="exportDialogTitle">Save Results</h2><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div class="dialog-body"><p>Choose a report to download. This browser prototype exports CSV; the desktop tool exports Excel files.</p><div class="export-options">
+      <button type="button" data-export="all"><span>All audit results</span><small>Every current record</small><strong>↓ CSV</strong></button>
+      <button type="button" data-export="exact"><span>Exact matches</span><small>Confirmed matching records</small><strong>↓ CSV</strong></button>
+      <button type="button" data-export="potential"><span>Potential duplicates</span><small>Rows requiring review</small><strong>↓ CSV</strong></button>
+      <button type="button" data-export="new"><span>New entries</span><small>Records with no history match</small><strong>↓ CSV</strong></button>
+    </div></div>
+    <div class="dialog-footer"><button type="button" class="button button-secondary" data-close-dialog>Close</button></div>
+  </dialog>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+</body>
+</html>

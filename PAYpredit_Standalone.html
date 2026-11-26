@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PAYpredit — Customer Payment Risk</title>
+  <style>
+    :root {
+      --navy: #11273c;
+      --navy-2: #19374e;
+      --ink: #183145;
+      --muted: #687b89;
+      --line: #dce6ec;
+      --line-soft: #eaf0f3;
+      --paper: #ffffff;
+      --canvas: #f4f7f9;
+      --teal: #087f7b;
+      --teal-2: #1bad9d;
+      --teal-soft: #e8f7f3;
+      --blue: #4a8bcb;
+      --amber: #d88a36;
+      --red: #cc5d60;
+      --green: #2c9c73;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; min-width: 320px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid #77d5cc; outline-offset: 2px; }
+    .app { display: grid; grid-template-columns: 244px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 26px 15px 18px; background: linear-gradient(165deg, #10283e, #14374b 74%, #195258); color: #fff; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 25px; border-bottom: 1px solid rgba(255,255,255,.12); }
+    .brand-mark { display: grid; flex: 0 0 39px; place-items: center; width: 39px; height: 39px; border-radius: 11px; background: linear-gradient(135deg,#4ce1ca,#1bb8bd); color: #0c3b47; font-size: 24px; font-weight: 850; box-shadow: 0 5px 15px rgba(32,215,201,.2); }
+    .brand-name { display: block; font-size: 22px; font-weight: 770; letter-spacing: -.045em; line-height: 1; }
+    .brand-name span { color: #80ead9; }
+    .brand small { display: block; margin-top: 5px; color: #a5c2ce; font-size: 11px; }
+    .nav-caption { margin: 26px 14px 8px; color: #88aab8; font-size: 10px; font-weight: 750; letter-spacing: .13em; }
+    .nav-list { display: grid; gap: 4px; }
+    .nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #c4d6dd; text-align: left; font-size: 13px; font-weight: 610; }
+    .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .nav-item.active { border-color: rgba(124,230,217,.24); background: rgba(91,210,199,.15); color: #fff; }
+    .nav-glyph { display: grid; place-items: center; width: 21px; height: 21px; color: #7de4d5; font-size: 17px; line-height: 1; }
+    .sidebar-bottom { margin-top: auto; padding: 14px; border: 1px solid rgba(137,221,211,.23); border-radius: 10px; background: rgba(18,100,106,.19); }
+    .sidebar-bottom strong { display: block; color: #b0f0e3; font-size: 12px; }
+    .sidebar-bottom p { margin: 5px 0 0; color: #a7c5cd; font-size: 11px; line-height: 1.48; }
+    .sidebar-foot { margin: 14px 4px 0; color: #89aab7; font-size: 10px; }
+    .main-shell { min-width: 0; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 70px; padding: 13px 32px; border-bottom: 1px solid var(--line); background: #fff; }
+    .crumb { display: flex; align-items: center; gap: 8px; min-width: 0; color: #8a9baa; font-size: 12px; }
+    .crumb strong { color: #355267; font-weight: 680; }
+    .top-actions { display: flex; align-items: center; gap: 11px; }
+    .as-of { display: flex; align-items: center; gap: 8px; color: #627788; font-size: 12px; white-space: nowrap; }
+    .as-of input { height: 34px; padding: 5px 8px; border: 1px solid #cfdae2; border-radius: 7px; background: #fbfdfe; color: #314c61; }
+    .source-pill { padding: 7px 10px; border: 1px solid #d6e7e5; border-radius: 999px; background: #f1f9f7; color: #347970; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    main { max-width: 1670px; margin: 0 auto; padding: 31px 32px 55px; }
+    .view { animation: rise .22s ease-out; }
+    @keyframes rise { from { opacity: .5; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { color: #138981; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 21px; }
+    .page-head h1 { margin: 5px 0 5px; color: #1b3549; font-size: clamp(25px,2.6vw,36px); line-height: 1.18; letter-spacing: -.04em; }
+    .page-head p { max-width: 720px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 7px 13px; border: 1px solid transparent; border-radius: 7px; font-size: 12px; font-weight: 720; white-space: nowrap; transition: background .15s, border-color .15s, transform .15s; }
+    .button:active { transform: translateY(1px); }
+    .button:disabled { opacity: .5; cursor: not-allowed; }
+    .button-primary { border-color: #08726e; background: var(--teal); color: #fff; box-shadow: 0 4px 11px rgba(8,127,123,.16); }
+    .button-primary:hover:not(:disabled) { background: #076e6a; }
+    .button-secondary { border-color: #cad9e2; background: #fff; color: #345268; }
+    .button-secondary:hover:not(:disabled) { border-color: #91b8c2; background: #f2f9f9; }
+    .button-soft { border-color: #cce7df; background: #eaf8f3; color: #16776c; }
+    .button-soft:hover { background: #ddf2e9; }
+    .card { min-width: 0; border: 1px solid var(--line); border-radius: 11px; background: #fff; box-shadow: 0 2px 7px rgba(29,55,75,.035); }
+    .card-pad { padding: 19px; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+    .card-head h2 { margin: 0; color: #244459; font-size: 15px; }
+    .card-head p { margin: 3px 0 0; color: #81929f; font-size: 11px; }
+    .card-head .mini-link { padding: 0; border: 0; background: transparent; color: #16877f; font-size: 11px; font-weight: 700; }
+    .source-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 17px; padding: 11px 14px; border: 1px solid #d1e6e0; border-radius: 8px; background: #eef9f5; color: #416d68; font-size: 12px; }
+    .source-banner b { color: #1b7167; }
+    .source-banner .dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #27ae8c; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 13px; margin-bottom: 16px; }
+    .metric { position: relative; overflow: hidden; min-height: 126px; padding: 18px; }
+    .metric::before { position: absolute; top: 0; right: 0; left: 0; height: 3px; background: var(--metric-accent,#1aa69a); content: ""; }
+    .metric-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #68808f; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .metric-icon { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 7px; background: #edf7f5; color: var(--metric-accent,#16877f); font-size: 15px; }
+    .metric strong { display: block; margin: 10px 0 1px; color: #1b3549; font-size: clamp(23px,2.4vw,32px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .metric small { color: #8a9ba7; font-size: 11px; }
+    .viz-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 15px; margin-bottom: 16px; }
+    .risk-viz { display: flex; align-items: center; gap: 24px; min-height: 216px; }
+    .donut { display: grid; flex: 0 0 175px; place-items: center; width: 175px; height: 175px; border-radius: 50%; background: conic-gradient(#dfe9ee 0 100%); }
+    .donut-hole { display: flex; align-items: center; justify-content: center; flex-direction: column; width: 119px; height: 119px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(31,62,82,.07); }
+    .donut-hole strong { font-size: 30px; line-height: 1; color: #223d51; }
+    .donut-hole span { margin-top: 6px; color: #8899a5; font-size: 10px; }
+    .legend { display: grid; flex: 1; gap: 10px; min-width: 0; }
+    .legend-row { display: grid; grid-template-columns: 9px 1fr auto; align-items: center; gap: 9px; color: #5d7382; font-size: 12px; }
+    .legend-row strong { color: #2e4a5d; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+    .bar-list { display: grid; gap: 13px; padding: 7px 0 4px; }
+    .bar-item { display: grid; grid-template-columns: 105px 1fr 100px; align-items: center; gap: 10px; font-size: 11px; color: #5f7483; }
+    .bar-track { height: 10px; overflow: hidden; border-radius: 999px; background: #edf2f5; }
+    .bar-fill { display: block; height: 100%; width: var(--width); border-radius: inherit; background: var(--bar-color); }
+    .bar-item strong { color: #345064; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-note { margin: 16px 0 0; color: #8b9ba6; font-size: 11px; }
+    .table-wrap { max-width: 100%; overflow: auto; border: 1px solid #e0e8ed; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead th { padding: 10px 11px; border-bottom: 1px solid #d9e3e9; background: #f5f8fa; color: #718390; font-size: 10px; font-weight: 780; letter-spacing: .055em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+    tbody td { padding: 11px; border-bottom: 1px solid #edf1f4; color: #415b6d; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .clickable-row { cursor: pointer; }
+    .clickable-row:hover { background: #f6fbfb; }
+    .customer-cell { display: flex; align-items: center; gap: 9px; min-width: 165px; }
+    .avatar { display: grid; flex: 0 0 29px; place-items: center; width: 29px; height: 29px; border-radius: 8px; background: #e5f1f5; color: #33728b; font-size: 11px; font-weight: 750; }
+    .customer-cell strong { color: #24445a; font-weight: 720; }
+    .risk-pill, .status-pill, .ready-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 750; white-space: nowrap; }
+    .risk-pill.low { background: #e3f5ea; color: #268454; }
+    .risk-pill.medium { background: #fff3da; color: #9a7222; }
+    .risk-pill.high { background: #ffebda; color: #b56628; }
+    .risk-pill.critical { background: #fde8e7; color: #b8484e; }
+    .risk-pill.unscored { background: #eaf0f4; color: #6b8393; }
+    .status-pill.open { background: #e8f1fb; color: #3875ae; }
+    .status-pill.paid { background: #e5f5ed; color: #27885d; }
+    .ready-pill.yes { background: #e5f5ed; color: #2c895d; }
+    .ready-pill.no { background: #f1f4f6; color: #6c8290; }
+    .score-strong { color: #28485d; font-size: 13px; font-weight: 770; font-variant-numeric: tabular-nums; }
+    .empty-state { padding: 35px 15px !important; color: #8b9da9; text-align: center; }
+    .table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 9px; }
+    .search, .select { min-height: 36px; padding: 7px 10px; border: 1px solid #ccdae2; border-radius: 7px; background: #fff; color: #3a586c; font-size: 12px; }
+    .search { width: min(290px,100%); }
+    .table-foot { margin: 10px 2px 0; color: #8b9ba7; font-size: 11px; }
+    .import-grid { display: grid; grid-template-columns: minmax(0,1.12fr) minmax(280px,.88fr); gap: 15px; margin-bottom: 15px; }
+    .dropzone { display: flex; align-items: center; justify-content: center; flex-direction: column; min-height: 190px; padding: 20px; border: 2px dashed #a8cfc9; border-radius: 10px; background: #f6fbfa; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+    .dropzone:hover, .dropzone.dragging { border-color: #1aa397; background: #eaf8f4; }
+    .upload-symbol { display: grid; place-items: center; width: 43px; height: 43px; margin-bottom: 10px; border-radius: 12px; background: #e0f4ef; color: #15867b; font-size: 25px; }
+    .dropzone strong { color: #2d5361; font-size: 14px; }
+    .dropzone span { margin-top: 5px; color: #869aa4; font-size: 11px; }
+    .input-guide { display: grid; gap: 8px; margin: 13px 0; padding: 0; list-style: none; color: #647a88; font-size: 12px; }
+    .input-guide li::before { margin-right: 8px; color: #169589; font-weight: 800; content: "✓"; }
+    .file-meta { margin-top: 12px; color: #5d7786; font-size: 11px; }
+    .file-meta strong { color: #26796e; }
+    .mapping-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 15px; }
+    .mapping-field label { display: block; margin-bottom: 5px; color: #536d7c; font-size: 11px; font-weight: 700; }
+    .mapping-field select { width: 100%; min-height: 35px; padding: 6px 8px; border: 1px solid #cfdee5; border-radius: 7px; background: #fff; color: #3a5668; font-size: 12px; }
+    .mapping-field select.missing { border-color: #dcaa97; background: #fff9f7; }
+    .mapping-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+    .validation { margin-top: 12px; padding: 11px 13px; border: 1px solid #e8dbbf; border-radius: 8px; background: #fffaf0; color: #7f6238; font-size: 11px; }
+    .validation.ok { border-color: #cbe7d7; background: #f1faf4; color: #347356; }
+    .validation ul { margin: 6px 0 0; padding-left: 17px; }
+    .preview-count { padding: 4px 8px; border-radius: 999px; background: #f0f5f7; color: #6b8290; font-size: 10px; }
+    .method-grid { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(280px,.7fr); gap: 15px; }
+    .formula { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 14px 0; }
+    .formula-part { padding: 14px; border: 1px solid #d9e8e9; border-radius: 8px; background: #f5faf9; }
+    .formula-part strong { display: block; color: #177c75; font-size: 23px; }
+    .formula-part span { display: block; margin: 4px 0; color: #335666; font-size: 12px; font-weight: 700; }
+    .formula-part small { color: #8197a0; font-size: 11px; }
+    .method-note { margin: 12px 0 0; color: #637c8a; font-size: 12px; line-height: 1.6; }
+    .band-list { display: grid; gap: 8px; }
+    .band-item { display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid #e3ebef; border-radius: 7px; color: #5f7785; font-size: 11px; }
+    .fx-list { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; max-height: 250px; overflow: auto; margin-top: 12px; }
+    .fx-list span { padding: 6px 7px; border-radius: 5px; background: #f5f8fa; color: #627888; font-size: 10px; }
+    dialog { width: min(970px,calc(100% - 30px)); max-height: 90vh; padding: 0; overflow: hidden; border: 1px solid #cddce4; border-radius: 14px; background: #fff; box-shadow: 0 25px 70px rgba(10,34,51,.3); }
+    dialog::backdrop { background: rgba(15,37,54,.64); backdrop-filter: blur(2px); }
+    .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 18px 21px; border-bottom: 1px solid var(--line); background: #f9fbfc; }
+    .dialog-head h2 { margin: 4px 0 0; color: #1e3e52; font-size: 22px; }
+    .close-button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #718996; font-size: 24px; }
+    .close-button:hover { background: #e9f0f3; }
+    .dialog-body { max-height: calc(90vh - 75px); overflow: auto; padding: 19px 21px 23px; }
+    .detail-top { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 20px; }
+    .detail-ring { display: grid; place-items: center; width: 155px; height: 155px; border-radius: 50%; background: conic-gradient(var(--ring-color,#d6e3e8) var(--ring-size,0%),#e9eff2 0); }
+    .detail-ring-inner { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 117px; height: 117px; border-radius: 50%; background: #fff; }
+    .detail-ring-inner strong { color: #294b60; font-size: 35px; line-height: 1; }
+    .detail-ring-inner small { margin-top: 4px; color: #8a9da6; }
+    .detail-kpis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+    .detail-kpis div { min-width: 0; padding: 12px; border: 1px solid #e2eaef; border-radius: 8px; background: #fbfcfd; }
+    .detail-kpis span { display: block; color: #7a8d99; font-size: 10px; }
+    .detail-kpis strong { display: block; margin-top: 5px; color: #2d4b5e; font-size: 16px; font-variant-numeric: tabular-nums; }
+    .section-title { margin: 22px 0 11px; color: #315065; font-size: 14px; }
+    .component-list { display: grid; gap: 12px; }
+    .component-item { display: grid; grid-template-columns: 165px 1fr 68px; align-items: center; gap: 10px; color: #617888; font-size: 11px; }
+    .component-item strong { color: #3d596b; text-align: right; }
+    .toast-host { position: fixed; right: 18px; bottom: 18px; z-index: 20; display: grid; gap: 7px; width: min(380px,calc(100% - 36px)); pointer-events: none; }
+    .toast { padding: 11px 14px; border: 1px solid #add8ce; border-left: 4px solid #1a9b86; border-radius: 8px; background: #fff; box-shadow: 0 12px 30px rgba(18,47,66,.19); color: #36576a; font-size: 12px; }
+    .toast.error { border-color: #efc9c5; border-left-color: #d46864; }
+    @media (max-width: 1180px) { .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .viz-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) {
+      .app { display: block; }
+      .sidebar { position: static; height: auto; padding: 12px; }
+      .brand { padding: 0 4px 10px; }
+      .nav-caption, .sidebar-bottom, .sidebar-foot { display: none; }
+      .nav-list { display: flex; overflow-x: auto; padding-top: 9px; }
+      .nav-item { width: auto; flex: 0 0 auto; }
+      .topbar { padding: 12px 18px; }
+      main { padding: 22px 18px 40px; }
+    }
+    @media (max-width: 660px) {
+      .topbar { align-items: flex-start; flex-direction: column; gap: 9px; }
+      .top-actions { width: 100%; flex-wrap: wrap; }
+      .source-pill { display: none; }
+      .page-head { align-items: flex-start; flex-direction: column; }
+      .metric-grid, .import-grid, .method-grid, .mapping-grid { grid-template-columns: 1fr; }
+      .metric { min-height: 105px; }
+      .risk-viz { align-items: flex-start; flex-direction: column; }
+      .donut { align-self: center; }
+      .bar-item { grid-template-columns: 70px 1fr 80px; }
+      .formula { grid-template-columns: 1fr; }
+      .detail-top { grid-template-columns: 1fr; }
+      .detail-ring { justify-self: center; }
+      .detail-kpis { grid-template-columns: repeat(2,1fr); }
+      .component-item { grid-template-columns: 100px 1fr 58px; }
+    }
+    @media print { .sidebar, .topbar, .head-actions, .button, .toast-host { display: none !important; } main { padding: 0; } .app { display: block; } .card { break-inside: avoid; box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark" aria-hidden="true">P</div><div><span class="brand-name">PAY<span>predit</span></span><small>Customer payment intelligence</small></div></div>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button type="button" class="nav-item active" data-view="overview"><span class="nav-glyph" aria-hidden="true">▦</span>Overview</button>
+        <button type="button" class="nav-item" data-view="customers"><span class="nav-glyph" aria-hidden="true">◉</span>Customers</button>
+        <button type="button" class="nav-item" data-view="invoices"><span class="nav-glyph" aria-hidden="true">▤</span>Invoices</button>
+        <button type="button" class="nav-item" data-view="import"><span class="nav-glyph" aria-hidden="true">⇧</span>Import data</button>
+        <button type="button" class="nav-item" data-view="method"><span class="nav-glyph" aria-hidden="true">ⓘ</span>Methodology</button>
+      </nav>
+      <div class="sidebar-bottom"><strong>Local browser analysis</strong><p>Your file is processed in this browser tab. This standalone page has no server connection.</p></div>
+      <div class="sidebar-foot">Risk scorecard · Invoice data · USD view</div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="crumb">PAYpredit <span aria-hidden="true">/</span> <strong id="breadcrumb">Overview</strong></div>
+        <div class="top-actions">
+          <span id="sourcePill" class="source-pill">Demo portfolio</span>
+          <label class="as-of">As of <input id="asOfDate" type="date" aria-label="As of date"></label>
+          <button type="button" id="exportCustomers" class="button button-secondary">↓ Export customer report</button>
+        </div>
+      </header>
+
+      <main>
+        <section id="view-overview" class="view">
+          <div class="page-head">
+            <div><span class="eyebrow">PAYMENT RISK OVERVIEW</span><h1>Know your customer payment risk.</h1><p>Turn customer invoice history into a clear payment behavior scorecard and a focused collections watchlist.</p></div>
+            <div class="head-actions"><button type="button" id="overviewImport" class="button button-primary">⇧ Import customer data</button><button type="button" id="overviewCustomers" class="button button-secondary">View customers →</button></div>
+          </div>
+          <div id="sourceBanner" class="source-banner"><span class="dot"></span><span><b>Demo data loaded.</b> Use Import data to analyze your own customer invoices.</span></div>
+          <div class="metric-grid">
+            <article class="card metric" style="--metric-accent:#168f88"><div class="metric-label">Customers assessed <span class="metric-icon">◉</span></div><strong id="metricCustomers">0</strong><small>Based on paid invoice history</small></article>
+            <article class="card metric" style="--metric-accent:#4d91cb"><div class="metric-label">Open exposure <span class="metric-icon">$</span></div><strong id="metricOpen">$0</strong><small>Outstanding invoices in USD</small></article>
+            <article class="card metric" style="--metric-accent:#d58938"><div class="metric-label">Overdue exposure <span class="metric-icon">◷</span></div><strong id="metricOverdue">$0</strong><small>Open invoices past due date</small></article>
+            <article class="card metric" style="--metric-accent:#d15f63"><div class="metric-label">High / critical <span class="metric-icon">!</span></div><strong id="metricHigh">0</strong><small>Customers to prioritize for review</small></article>
+          </div>
+          <div class="viz-grid">
+            <article class="card card-pad"><div class="card-head"><div><h2>Customer risk mix</h2><p>Scored customers by risk band</p></div></div><div class="risk-viz"><div id="riskDonut" class="donut"><div class="donut-hole"><strong id="donutCount">0</strong><span>scored</span></div></div><div id="riskLegend" class="legend"></div></div></article>
+            <article class="card card-pad"><div class="card-head"><div><h2>Open exposure by risk band</h2><p>USD balance of unpaid invoices</p></div></div><div id="exposureBars" class="bar-list"></div><p class="bar-note">Unscored customers have no paid invoice history. Open exposure does not change the payment behavior score.</p></article>
+          </div>
+          <article class="card card-pad"><div class="card-head"><div><h2>Priority customer watchlist</h2><p>Highest payment behavior risk scores first</p></div><button type="button" class="mini-link" id="watchlistAll">View all customers →</button></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Risk band</th><th>Score</th><th>Avg days late</th><th>Late payments</th><th>Open exposure</th><th>Model readiness</th></tr></thead><tbody id="watchlistBody"></tbody></table></div></article>
+        </section>
+
+        <section id="view-customers" class="view" hidden>
+          <div class="page-head"><div><span class="eyebrow">CUSTOMER PORTFOLIO</span><h1>Customer scorecards</h1><p>Review payment patterns, outstanding balances, and the evidence behind each score.</p></div><div class="head-actions"><button type="button" id="customerExport" class="button button-secondary">↓ Export CSV</button></div></div>
+          <article class="card card-pad">
+            <div class="table-tools"><div class="filters"><input id="customerSearch" class="search" type="search" placeholder="Search customers" aria-label="Search customers"><select id="riskFilter" class="select" aria-label="Filter risk band"><option value="all">All risk bands</option><option value="Critical">Critical</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option><option value="Unscored">Unscored</option></select></div><span id="customerCount" class="preview-count">0 customers</span></div>
+            <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Risk band</th><th>Score</th><th>Paid invoices</th><th>Avg days late</th><th>Late payment %</th><th>Open exposure</th><th>Readiness</th></tr></thead><tbody id="customersBody"></tbody></table></div><p class="table-foot">Select a customer to inspect the invoice evidence and score components.</p>
+          </article>
+        </section>
+
+        <section id="view-invoices" class="view" hidden>
+          <div class="page-head"><div><span class="eyebrow">INVOICE EVIDENCE</span><h1>Invoice register</h1><p>Inspect paid and open invoices after field mapping and currency normalization.</p></div><div class="head-actions"><button type="button" id="invoiceExport" class="button button-secondary">↓ Export CSV</button></div></div>
+          <article class="card card-pad"><div class="table-tools"><div class="filters"><input id="invoiceSearch" class="search" type="search" placeholder="Customer or invoice number" aria-label="Search invoices"><select id="invoiceFilter" class="select" aria-label="Filter invoice status"><option value="all">All invoices</option><option value="paid">Paid</option><option value="open">Open</option><option value="overdue">Open and overdue</option></select></div><span id="invoiceCount" class="preview-count">0 invoices</span></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Invoice</th><th>Invoice date</th><th>Due date</th><th>Receipt date</th><th>Amount</th><th>USD value</th><th>Status</th><th>Days late / overdue</th></tr></thead><tbody id="invoicesBody"></tbody></table></div><p class="table-foot">Paid invoices drive the risk score. Open invoices contribute to open and overdue exposure.</p></article>
+        </section>
+
+        <section id="view-import" class="view" hidden>
+          <div class="page-head"><div><span class="eyebrow">CUSTOMER DATA</span><h1>Import invoice data</h1><p>Load customer invoices, confirm field mapping, and create payment risk scorecards.</p></div><div class="head-actions"><button type="button" id="downloadTemplate" class="button button-secondary">↓ CSV template</button><button type="button" id="importDemo" class="button button-soft">Use demo portfolio</button></div></div>
+          <div class="import-grid">
+            <article class="card card-pad"><div class="card-head"><div><h2>Upload data</h2><p>CSV or Excel workbook, first worksheet</p></div></div><div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Choose customer invoice file"><div class="upload-symbol" aria-hidden="true">⇧</div><strong>Drop a file here or click to browse</strong><span>CSV or XLSX · one invoice per row</span></div><input id="fileInput" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div id="fileMeta" class="file-meta">Demo data is currently loaded.</div></article>
+            <article class="card card-pad"><div class="card-head"><div><h2>Expected customer data</h2><p>These fields are needed to calculate the score</p></div></div><ul class="input-guide"><li>Customer name and invoice number</li><li>Invoice date and due date</li><li>Invoice amount and currency</li><li>Receipt date; leave the value blank when unpaid</li></ul><p class="method-note">The page attempts to match column names locally. You can correct every mapping before analysis.</p></article>
+          </div>
+          <article class="card card-pad" style="margin-bottom:15px"><div class="card-head"><div><h2>Confirm field mapping</h2><p>Connect columns in your file to the required invoice fields</p></div></div><div id="mappingGrid" class="mapping-grid"></div><div class="mapping-actions"><button type="button" id="analyzeButton" class="button button-primary">Analyze customer data</button><span id="mappingState" class="file-meta"></span></div><div id="validationBox" class="validation ok">Ready to analyze the demo portfolio.</div></article>
+          <article class="card card-pad"><div class="card-head"><div><h2>Data preview</h2><p>First five rows of the loaded file</p></div><span id="previewCount" class="preview-count">0 rows</span></div><div class="table-wrap"><table id="previewTable"></table></div></article>
+        </section>
+
+        <section id="view-method" class="view" hidden>
+          <div class="page-head"><div><span class="eyebrow">SCORING LOGIC</span><h1>How PAYpredit calculates risk</h1><p>A fixed, explainable score derived from historical paid invoices. It is a scorecard, not a trained prediction.</p></div></div>
+          <div class="method-grid">
+            <article class="card card-pad"><div class="card-head"><div><h2>Payment behavior score · 0 to 100</h2><p>Higher means greater observed payment risk</p></div></div><div class="formula"><div class="formula-part"><strong>45%</strong><span>Severity</span><small>Average positive days late, capped at 60 days.</small></div><div class="formula-part"><strong>35%</strong><span>Frequency</span><small>Share of paid invoices settled after the due date.</small></div><div class="formula-part"><strong>20%</strong><span>Exposure</span><small>Share of paid invoice value associated with late payments.</small></div></div><p class="method-note"><b>Formula:</b> 45 × min(avg days late ÷ 60, 1) + 35 × late invoice share + 20 × late value share. Early payments contribute zero days late and do not offset late payments. The score uses paid invoices only; current open exposure is shown separately.</p><p class="method-note"><b>Model readiness:</b> customers with five or more paid invoices are marked ready for future modeling. No ML model is trained or served in this HTML file.</p></article>
+            <article class="card card-pad"><div class="card-head"><div><h2>Risk bands</h2><p>Absolute thresholds</p></div></div><div class="band-list"><div class="band-item"><span class="risk-pill low">Low</span><b>0 – 24.9</b></div><div class="band-item"><span class="risk-pill medium">Medium</span><b>25 – 49.9</b></div><div class="band-item"><span class="risk-pill high">High</span><b>50 – 79.9</b></div><div class="band-item"><span class="risk-pill critical">Critical</span><b>80 – 100</b></div></div><p class="method-note">FX conversion uses fixed reference rates in this standalone page. Confirm them before using the USD values in a real decision.</p></article>
+          </div>
+          <article class="card card-pad" style="margin-top:15px"><div class="card-head"><div><h2>Reference FX rates to USD</h2><p>Static values used to normalize multi-currency invoice data</p></div></div><div id="fxList" class="fx-list"></div></article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="customerDialog" aria-labelledby="dialogCustomerName">
+    <div class="dialog-head"><div><span class="eyebrow">CUSTOMER SCORECARD</span><h2 id="dialogCustomerName">Customer</h2></div><button type="button" id="dialogClose" class="close-button" aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <div class="detail-top"><div id="detailRing" class="detail-ring"><div class="detail-ring-inner"><strong id="detailScore">—</strong><small>risk score</small></div></div><div id="detailKpis" class="detail-kpis"></div></div>
+      <h3 class="section-title">Score contributions</h3><div id="detailComponents" class="component-list"></div>
+      <h3 class="section-title">Invoice evidence</h3><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Due</th><th>Received</th><th>Amount USD</th><th>Status</th><th>Days late / overdue</th></tr></thead><tbody id="detailInvoices"></tbody></table></div>
+    </div>
+  </dialog>
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+  <script>
+(() => {
+  'use strict';
+  const FIELDS = [
+    ['customer name','Customer name',['customer','customername','client','clientname','accountname','soldto','billto']],
+    ['Invoice Number','Invoice number',['invoicenumber','invoiceno','invoiceid','documentnumber','documentno','billingdocument']],
+    ['invoice_date','Invoice date',['invoicedate','issuedate','billingdate','documentdate']],
+    ['Due_date','Due date',['duedate','paymentduedate','duedt']],
+    ['Amount','Invoice amount',['amount','invoiceamount','grossamount','totalamount','invoicevalue']],
+    ['Invoice Currency','Currency',['invoicecurrency','currency','currencycode','curr']],
+    ['Reciept Date','Receipt date',['recieptdate','receiptdate','paymentdate','paiddate','clearingdate','settlementdate']]
+  ];
+  const FX = {USD:1,EUR:1.08,GBP:1.27,INR:.012,JPY:.0067,CAD:.74,AUD:.65,CHF:1.12,CNY:.14,SGD:.74,AED:.27,SAR:.27,MYR:.21,THB:.028,KRW:.00074,BRL:.20,MXN:.058,ZAR:.053,RUB:.011,HKD:.13,NZD:.60,SEK:.092,NOK:.091,DKK:.14,PHP:.018,IDR:.000063,PKR:.0036,BDT:.0091,VND:.000040,EGP:.020,NGN:.00063,KWD:3.25,QAR:.27,OMR:2.60,BHD:2.65};
+  const BANDS = ['Critical','High','Medium','Low','Unscored'];
+  const COLORS = {Critical:'#d35d62',High:'#e59a51',Medium:'#e4bf63',Low:'#4bb48b',Unscored:'#99aebb'};
+  const $ = id => document.getElementById(id);
+  const state = {source:'Demo portfolio',raw:[],headers:[],mapping:{},invoices:[],customers:[],issues:[],view:'overview',asOf:new Date(),silent:false};
+  const normalize = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const fmtMoney = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n || 0);
+  const fmtNum = (n,d=0) => new Intl.NumberFormat('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}).format(n || 0);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const days = (a,b) => Math.round((Date.UTC(a.getFullYear(),a.getMonth(),a.getDate())-Date.UTC(b.getFullYear(),b.getMonth(),b.getDate()))/86400000);
+  const dateOffset = (n) => { const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+n); return iso(d); };
+  const make = (customer,invoice,dueOffset,late,amount,currency='USD') => ({'customer name':customer,'Invoice Number':invoice,'invoice_date':dateOffset(dueOffset-30),'Due_date':dateOffset(dueOffset),'Amount':amount,'Invoice Currency':currency,'Reciept Date':late===null?'':dateOffset(dueOffset+late)});
+  function demoRows() {
+    const rows=[];
+    const groups=[
+      ['Aster Retail',[0,2,-2,1,0,3],['USD',8800]],
+      ['Blue Harbor Foods',[6,12,0,8,16,4],['EUR',7200]],
+      ['Cedarline Supplies',[21,36,27,12,42,19],['GBP',5400]],
+      ['Delta Industrial',[72,95,64,82,76,90],['USD',11000]],
+      ['Evergreen Health',[0,0,0,2,0,0],['USD',6100]],
+      ['Futura Mobility',[38,11,26],['INR',390000]],
+      ['Golden Gate Labs',[2,8,14,4,10],['CAD',4800]],
+      ['Horizon Works',[55,80],['USD',9200]]
+    ];
+    groups.forEach(([name,lates,[currency,base]],gi)=>{
+      lates.forEach((late,i)=>rows.push(make(name,`INV-${String(gi+1).padStart(2,'0')}-${String(i+1).padStart(3,'0')}`,-150+i*19,late,base+i*370,currency)));
+      rows.push(make(name,`INV-${String(gi+1).padStart(2,'0')}-OPEN`,-18+gi*5,null,base+1300,currency));
+    });
+    rows.push(make('Iris New Account','INV-09-OPEN',-13,null,4700));
+    return rows;
+  }
+  function parseDate(value) {
+    if (value instanceof Date && !isNaN(value)) return new Date(value.getFullYear(),value.getMonth(),value.getDate());
+    const s=String(value ?? '').trim(); if (!s) return null;
+    if (/^\d+(\.\d+)?$/.test(s)) { const n=Number(s); if(n>20000&&n<100000){const d=new Date(Date.UTC(1899,11,30)+Math.floor(n)*86400000); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());} }
+    let m=s.match(/^(\d{4})[-/]([01]?\d)[-/]([0-3]?\d)(?:[ T].*)?$/);
+    if (m) return validDate(+m[1],+m[2],+m[3]);
+    m=s.match(/^([0-3]?\d)[-/]([01]?\d)[-/](\d{4})$/);
+    if (m) return validDate(+m[3],+m[2],+m[1]);
+    const t=Date.parse(s); if (!isNaN(t)) {const d=new Date(t); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());}
+    return null;
+  }
+  function validDate(y,m,d){const v=new Date(y,m-1,d);return v.getFullYear()===y&&v.getMonth()===m-1&&v.getDate()===d?v:null;}
+  function parseCSV(text) {
+    const rows=[]; let row=[],value='',quoted=false;
+    text=String(text).replace(/^\uFEFF/,'');
+    for(let i=0;i<text.length;i++){
+      const c=text[i];
+      if(quoted){if(c==='"'&&text[i+1]==='"'){value+='"';i++;}else if(c==='"')quoted=false;else value+=c;}
+      else if(c==='"')quoted=true;
+      else if(c===','){row.push(value);value='';}
+      else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(value);value='';if(row.some(x=>x.trim()!==''))rows.push(row);row=[];}
+      else value+=c;
+    }
+    if(quoted)throw new Error('CSV has an unclosed quoted field.');
+    row.push(value);if(row.some(x=>x.trim()!==''))rows.push(row);
+    if(rows.length<2)throw new Error('The file needs a header row and at least one invoice row.');
+    return matrixToData(rows);
+  }
+  function matrixToData(matrix){
+    const headers=matrix[0].map((h,i)=>String(h||`Column ${i+1}`).trim());
+    const seen=new Set();for(const h of headers){if(seen.has(h))throw new Error(`Duplicate column header: ${h}`);seen.add(h);}
+    const rows=matrix.slice(1).filter(r=>r.some(v=>String(v??'').trim()!=='')).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])));
+    if(!rows.length)throw new Error('No invoice rows found.');return {headers,rows};
+  }
+  function autoMap(headers){
+    const map={};const used=new Set();
+    for(const [key,,aliases] of FIELDS){const match=headers.find(h=>!used.has(h)&&aliases.includes(normalize(h)));if(match){map[key]=match;used.add(match);}}
+    return map;
+  }
+  function readData(data,name){state.raw=data.rows;state.headers=data.headers;state.mapping=autoMap(data.headers);state.source=name;state.issues=[];renderMapping();renderPreview();$('fileMeta').textContent=`${name} · ${data.rows.length} invoice rows loaded`;setValidation('Confirm the field mapping, then select Analyze customer data.',true);setView('import');toast(`${data.rows.length} rows loaded from ${name}`);}
+  function analyze(){
+    const missing=FIELDS.filter(([key])=>!state.mapping[key]).map(([,label])=>label);
+    if(missing.length){setValidation(`Map these required fields: ${missing.join(', ')}.`,false);return;}
+    const mapped=FIELDS.map(([key])=>state.mapping[key]);if(new Set(mapped).size!==mapped.length){setValidation('Each required field must use a different source column.',false);return;}
+    const invoices=[],issues=[];
+    state.raw.forEach((row,i)=>{
+      const get=key=>String(row[state.mapping[key]]??'').trim();
+      const customer=get('customer name'),invoice=get('Invoice Number'),invoiceDate=parseDate(get('invoice_date')),due=parseDate(get('Due_date'));
+      const receiptRaw=get('Reciept Date'),receipt=receiptRaw?parseDate(receiptRaw):null;
+      const currency=get('Invoice Currency').toUpperCase();const amount=Number(get('Amount').replace(/[,$\s]/g,''));
+      let problem='';
+      if(!customer||!invoice)problem='missing customer or invoice number';
+      else if(!invoiceDate||!due)problem='invalid invoice or due date';
+      else if(receiptRaw&&!receipt)problem='invalid receipt date';
+      else if(!Number.isFinite(amount)||amount<=0)problem='invalid or nonpositive amount';
+      else if(!Object.prototype.hasOwnProperty.call(FX,currency))problem=`unsupported currency ${currency||'(blank)'}`;
+      if(problem){issues.push(`Row ${i+2}: ${problem}`);return;}
+      const amountUSD=amount*FX[currency];const paid=!!receipt;const late=paid?Math.max(0,days(receipt,due)):0;
+      invoices.push({customer,invoice,invoiceDate,due,receipt,amount,currency,amountUSD,paid,late});
+    });
+    state.issues=issues;state.invoices=invoices;recalculate();
+    if(!invoices.length){setValidation(`No valid invoices found. ${issues.slice(0,3).join('; ')}`,false);return;}
+    const msg=`Analyzed ${invoices.length} invoices and ${state.customers.length} customers. ${issues.length} row${issues.length===1?' was':'s were'} excluded.`;
+    setValidation(msg+(issues.length?` Examples: ${issues.slice(0,4).join('; ')}${issues.length>4?'; …':''}`:''),!issues.length);
+    $('fileMeta').textContent=`${state.source} · ${invoices.length} valid invoices${issues.length?` · ${issues.length} excluded`:''}`;
+    setView('overview');toast(msg);
+  }
+  function recalculate(){
+    const by=new Map();
+    for(const row of state.invoices){
+      row.overdue=!row.paid&&days(state.asOf,row.due)>0;row.daysOverdue=row.overdue?days(state.asOf,row.due):0;
+      if(!by.has(row.customer))by.set(row.customer,[]);by.get(row.customer).push(row);
+    }
+    state.customers=[...by].map(([name,rows])=>{
+      const paid=rows.filter(r=>r.paid),open=rows.filter(r=>!r.paid),late=paid.filter(r=>r.late>0);
+      const total=paid.reduce((s,r)=>s+r.amountUSD,0),lateValue=late.reduce((s,r)=>s+r.amountUSD,0);
+      const avg=paid.length?Math.round(paid.reduce((s,r)=>s+r.late,0)/paid.length*10)/10:0;
+      const frequency=paid.length?Math.round(late.length/paid.length*1000)/1000:0,exposure=total?Math.round(lateValue/total*10000)/10000:0;
+      const components={severity:45*Math.min(avg/60,1),frequency:35*frequency,exposure:20*Math.min(exposure,1)};
+      const score=paid.length?Math.round((components.severity+components.frequency+components.exposure)*10)/10:null;
+      const band=score===null?'Unscored':score<25?'Low':score<50?'Medium':score<80?'High':'Critical';
+      return{name,rows,paid,open,late,avg,frequency,exposure,components,score,band,total,lateValue,
+        openUSD:open.reduce((s,r)=>s+r.amountUSD,0),overdueUSD:open.filter(r=>r.overdue).reduce((s,r)=>s+r.amountUSD,0),ready:paid.length>=5};
+    }).sort((a,b)=>(b.score??-1)-(a.score??-1)||a.name.localeCompare(b.name));
+    renderAll();
+  }
+  function clear(node){node.replaceChildren();return node;}
+  function el(tag,cls,textValue){const n=document.createElement(tag);if(cls)n.className=cls;if(textValue!==undefined)n.textContent=String(textValue);return n;}
+  function cell(tr,value,cls){const td=el('td',cls,value);tr.append(td);return td;}
+  function pill(label,kind='risk'){const tone=kind==='status'?(label.startsWith('Paid')?'paid':'open'):String(label).toLowerCase();return el('span',`${kind}-pill ${tone}`,label);}
+  function empty(tbody,cols,msg){clear(tbody);const tr=el('tr');const td=cell(tr,msg,'empty-state');td.colSpan=cols;tbody.append(tr);}
+  function status(r){return r.paid?(r.late?'Paid late':'Paid on time'):(r.overdue?'Open overdue':'Open');}
+  function renderAll(){renderOverview();renderCustomers();renderInvoices();renderFx();}
+  function renderOverview(){
+    const customers=state.customers,scored=customers.filter(c=>c.score!==null),open=customers.reduce((s,c)=>s+c.openUSD,0),overdue=customers.reduce((s,c)=>s+c.overdueUSD,0);
+    $('metricCustomers').textContent=fmtNum(scored.length);$('metricOpen').textContent=fmtMoney(open);$('metricOverdue').textContent=fmtMoney(overdue);
+    $('metricHigh').textContent=fmtNum(customers.filter(c=>c.band==='High'||c.band==='Critical').length);
+    $('donutCount').textContent=fmtNum(scored.length);
+    const counts=Object.fromEntries(BANDS.map(b=>[b,customers.filter(c=>c.band===b).length]));
+    const parts=[];let start=0;for(const band of BANDS.slice(0,4)){const size=scored.length?counts[band]/scored.length*100:0;if(size){parts.push(`${COLORS[band]} ${start}% ${start+size}%`);start+=size;}}
+    $('riskDonut').style.background=parts.length?`conic-gradient(${parts.join(',')})`:'#e9f0f3';
+    const legend=clear($('riskLegend'));for(const band of BANDS.slice(0,4)){const line=el('div','legend-row');const sw=el('span','legend-dot');sw.style.setProperty('--dot',COLORS[band]);line.append(sw,el('span','',band),el('strong','',counts[band]));legend.append(line);}
+    const exposureBy=Object.fromEntries(BANDS.map(b=>[b,customers.filter(c=>c.band===b).reduce((s,c)=>s+c.openUSD,0)]));const max=Math.max(1,...Object.values(exposureBy));
+    const bars=clear($('exposureBars'));for(const band of BANDS){const line=el('div','bar-item'),track=el('div','bar-track'),fill=el('span','bar-fill');fill.style.setProperty('--width',`${exposureBy[band]/max*100}%`);fill.style.setProperty('--bar-color',COLORS[band]);track.append(fill);line.append(el('span','',band),track,el('strong','',fmtMoney(exposureBy[band])));bars.append(line);}
+    const watch=clear($('watchlistBody'));if(!customers.length)empty(watch,7,'Import invoice data to see customer risks.');
+    for(const c of customers.slice(0,7)){const tr=el('tr','clickable-row');tr.tabIndex=0;tr.setAttribute('aria-label',`Open ${c.name} scorecard`);tr.addEventListener('click',()=>showCustomer(c.name));tr.addEventListener('keydown',e=>{if(e.key==='Enter')showCustomer(c.name);});cell(tr,c.name,'customer-name');const td=cell(tr,'');td.append(pill(c.band));cell(tr,c.score===null?'—':fmtNum(c.score,1),'score-strong');cell(tr,c.paid.length?fmtNum(c.avg,1):'—');cell(tr,c.paid.length?`${fmtNum(c.frequency*100,1)}%`:'—');cell(tr,fmtMoney(c.openUSD));cell(tr,c.ready?'Ready (5+)':'Limited history');watch.append(tr);}
+    const banner=$('sourceBanner');clear(banner);banner.append(el('span','dot'));const txt=el('span');txt.append(el('b','',`${state.source} loaded. `),document.createTextNode(`${state.invoices.length} invoices, ${state.customers.length} customers. Processed locally in this browser.`));banner.append(txt);
+    $('sourcePill').textContent=state.source;
+  }
+  function renderCustomers(){
+    const q=$('customerSearch').value.trim().toLowerCase(),filter=$('riskFilter').value;
+    const rows=state.customers.filter(c=>c.name.toLowerCase().includes(q)&&(filter==='all'||c.band===filter));$('customerCount').textContent=`${rows.length} customer${rows.length===1?'':'s'}`;
+    const body=clear($('customersBody'));if(!rows.length)empty(body,8,'No customers match the current filter.');
+    for(const c of rows){const tr=el('tr','clickable-row');tr.tabIndex=0;tr.setAttribute('aria-label',`Open ${c.name} scorecard`);tr.addEventListener('click',()=>showCustomer(c.name));tr.addEventListener('keydown',e=>{if(e.key==='Enter')showCustomer(c.name);});cell(tr,c.name,'customer-name');cell(tr,'').append(pill(c.band));cell(tr,c.score===null?'—':fmtNum(c.score,1),'score-strong');cell(tr,c.paid.length);cell(tr,c.paid.length?fmtNum(c.avg,1):'—');cell(tr,c.paid.length?`${fmtNum(c.frequency*100,1)}%`:'—');cell(tr,fmtMoney(c.openUSD));cell(tr,c.ready?'Ready (5+)':'Limited history');body.append(tr);}
+  }
+  function renderInvoices(){
+    const q=$('invoiceSearch').value.trim().toLowerCase(),filter=$('invoiceFilter').value;
+    const rows=state.invoices.filter(r=>(r.customer.toLowerCase().includes(q)||r.invoice.toLowerCase().includes(q))&&(filter==='all'||filter==='paid'&&r.paid||filter==='open'&&!r.paid||filter==='overdue'&&r.overdue)).sort((a,b)=>b.due-a.due);
+    $('invoiceCount').textContent=`${rows.length} invoice${rows.length===1?'':'s'}`;const body=clear($('invoicesBody'));if(!rows.length)empty(body,9,'No invoices match the current filter.');
+    for(const r of rows){const tr=el('tr');cell(tr,r.customer,'customer-name');cell(tr,r.invoice);cell(tr,iso(r.invoiceDate));cell(tr,iso(r.due));cell(tr,r.receipt?iso(r.receipt):'—');cell(tr,`${fmtNum(r.amount,2)} ${r.currency}`);cell(tr,fmtMoney(r.amountUSD));cell(tr,'').append(pill(status(r),'status'));cell(tr,r.paid?`${r.late} late`:r.overdue?`${r.daysOverdue} overdue`:'—');body.append(tr);}
+  }
+  function renderFx(){const box=clear($('fxList'));for(const [currency,rate] of Object.entries(FX)){box.append(el('span','',`${currency}  ·  ${rate}`));}}
+  function renderMapping(){const grid=clear($('mappingGrid'));for(const [key,label] of FIELDS){const wrap=el('div','mapping-field'),caption=el('label','',label),select=el('select',state.mapping[key]?'':'missing');const id=`map-${normalize(key)}`;caption.htmlFor=id;select.id=id;select.dataset.key=key;select.append(el('option','','Select column'));select.firstChild.value='';for(const header of state.headers){const option=el('option','',header);option.value=header;select.append(option);}select.value=state.mapping[key]||'';select.addEventListener('change',()=>{state.mapping[key]=select.value;select.classList.toggle('missing',!select.value);$('mappingState').textContent='Mapping changed. Select Analyze customer data to update results.';});wrap.append(caption,select);grid.append(wrap);} $('mappingState').textContent=`${Object.keys(state.mapping).length} of 7 fields matched automatically.`;}
+  function renderPreview(){const table=clear($('previewTable')),head=el('thead'),headerRow=el('tr');state.headers.forEach(h=>headerRow.append(el('th','',h)));head.append(headerRow);table.append(head);const body=el('tbody');for(const row of state.raw.slice(0,5)){const tr=el('tr');state.headers.forEach(h=>cell(tr,String(row[h]??'')));body.append(tr);}table.append(body);$('previewCount').textContent=`${state.raw.length} rows`;}
+  function setValidation(message,ok){const box=$('validationBox');box.textContent=message;box.classList.toggle('ok',ok);}
+  function setView(view){state.view=view;document.querySelectorAll('.view').forEach(n=>n.hidden=n.id!==`view-${view}`);document.querySelectorAll('[data-view]').forEach(n=>n.classList.toggle('active',n.dataset.view===view));$('breadcrumb').textContent={overview:'Overview',customers:'Customers',invoices:'Invoices',import:'Import data',method:'Methodology'}[view];window.scrollTo(0,0);}
+  function showCustomer(name){const c=state.customers.find(x=>x.name===name);if(!c)return;
+    $('dialogCustomerName').textContent=c.name;$('detailScore').textContent=c.score===null?'—':fmtNum(c.score,1);$('detailRing').style.background=c.score===null?'#e8f0f3':`conic-gradient(${COLORS[c.band]} ${c.score}%,#e8f0f3 ${c.score}%)`;
+    const kpis=clear($('detailKpis'));for(const [label,value] of [['Risk band',c.band],['Paid invoices',c.paid.length],['Late payments',`${fmtNum(c.frequency*100,1)}%`],['Average days late',fmtNum(c.avg,1)],['Open exposure',fmtMoney(c.openUSD)],['Overdue exposure',fmtMoney(c.overdueUSD)]]){const item=el('div');item.append(el('span','',label),el('strong','',value));kpis.append(item);}
+    const comps=clear($('detailComponents'));for(const [label,key,max] of [['Severity','severity',45],['Frequency','frequency',35],['Exposure','exposure',20]]){const line=el('div','component-item'),track=el('div','bar-track'),fill=el('span','bar-fill');fill.style.setProperty('--width',`${c.components[key]/max*100}%`);fill.style.setProperty('--bar-color',COLORS[c.band]);track.append(fill);line.append(el('span','',label),track,el('strong','',`${fmtNum(c.components[key],1)} / ${max}`));comps.append(line);}
+    const body=clear($('detailInvoices'));for(const r of c.rows.slice().sort((a,b)=>b.due-a.due)){const tr=el('tr');cell(tr,r.invoice);cell(tr,iso(r.due));cell(tr,r.receipt?iso(r.receipt):'—');cell(tr,fmtMoney(r.amountUSD));cell(tr,status(r));cell(tr,r.paid?`${r.late} late`:r.overdue?`${r.daysOverdue} overdue`:'—');body.append(tr);} $('customerDialog').showModal();
+  }
+  function toast(message,error=false){if(state.silent)return;const host=$('toastHost'),n=el('div',`toast${error?' error':''}`,message);host.append(n);setTimeout(()=>n.remove(),4500);}
+  function csvCell(v){const s=String(v??'');return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;}
+  function downloadCSV(filename,headers,rows){const csv='\uFEFF'+[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function exportCustomers(){const h=['Customer','Risk band','Risk score','Paid invoices','Late invoices','Average days late','Late payment percent','Late amount percent','Open exposure USD','Overdue exposure USD','Model readiness'];downloadCSV('PAYpredit_customer_report.csv',h,state.customers.map(c=>[c.name,c.band,c.score===null?'':c.score.toFixed(2),c.paid.length,c.late.length,c.avg.toFixed(2),(c.frequency*100).toFixed(2),(c.exposure*100).toFixed(2),c.openUSD.toFixed(2),c.overdueUSD.toFixed(2),c.ready?'Ready (5+)':'Limited history']));}
+  function exportInvoices(){const h=['Customer','Invoice number','Invoice date','Due date','Receipt date','Amount','Currency','Amount USD','Status','Days late','Days overdue'];downloadCSV('PAYpredit_invoice_evidence.csv',h,state.invoices.map(r=>[r.customer,r.invoice,iso(r.invoiceDate),iso(r.due),r.receipt?iso(r.receipt):'',r.amount,r.currency,r.amountUSD.toFixed(2),status(r),r.late,r.daysOverdue]));}
+  function loadDemo(){const rows=demoRows();readData({headers:FIELDS.map(x=>x[0]),rows},'Demo portfolio');analyze();setValidation('Demo portfolio ready. Import your own CSV or XLSX to replace it.',true);}
+  async function unzipXlsx(bytes){
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let eocd=-1;
+    for(let p=bytes.length-22;p>=Math.max(0,bytes.length-65557);p--){if(view.getUint32(p,true)===0x06054b50){eocd=p;break;}}
+    if(eocd<0)throw new Error('This XLSX file is not a valid ZIP workbook.');
+    const count=view.getUint16(eocd+10,true),offset=view.getUint32(eocd+16,true),decoder=new TextDecoder(),entries=new Map();let p=offset;
+    for(let i=0;i<count;i++){
+      if(view.getUint32(p,true)!==0x02014b50)throw new Error('Unable to read the XLSX file directory.');
+      const flags=view.getUint16(p+8,true),method=view.getUint16(p+10,true),size=view.getUint32(p+20,true),nlen=view.getUint16(p+28,true),elen=view.getUint16(p+30,true),clen=view.getUint16(p+32,true),local=view.getUint32(p+42,true);
+      if(flags&1)throw new Error('Password-protected XLSX files are not supported.');
+      const name=decoder.decode(bytes.slice(p+46,p+46+nlen));entries.set(name,{method,size,local});p+=46+nlen+elen+clen;
+    }
+    async function get(name){const e=entries.get(name);if(!e)return null;const l=e.local;if(view.getUint32(l,true)!==0x04034b50)throw new Error('Invalid XLSX file entry.');const dataStart=l+30+view.getUint16(l+26,true)+view.getUint16(l+28,true);const compressed=bytes.slice(dataStart,dataStart+e.size);
+      if(e.method===0)return decoder.decode(compressed);
+      if(e.method!==8||typeof DecompressionStream==='undefined')throw new Error('This browser cannot decode this XLSX workbook. Save it as CSV and import that file.');
+      try{const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return decoder.decode(await new Response(stream).arrayBuffer());}
+      catch{throw new Error('Could not decompress the XLSX workbook. Save its first sheet as CSV and import that file.');}
+    }
+    return {get,entries};
+  }
+  function xml(text){const doc=new DOMParser().parseFromString(text,'application/xml');if(doc.querySelector('parsererror'))throw new Error('The workbook contains invalid XML.');return doc;}
+  function findNodes(parent,name){return [...parent.getElementsByTagName('*')].filter(n=>n.localName===name);}
+  function childNodes(parent,name){return [...parent.children].filter(n=>n.localName===name);}
+  function colIndex(ref){let n=0;for(const c of (ref.match(/^[A-Z]+/i)?.[0]||''))n=n*26+c.toUpperCase().charCodeAt(0)-64;return n-1;}
+  async function parseXLSX(buffer){
+    const zip=await unzipXlsx(new Uint8Array(buffer));const workbookText=await zip.get('xl/workbook.xml');if(!workbookText)throw new Error('The XLSX workbook definition is missing.');
+    const workbook=xml(workbookText),sheet=findNodes(workbook,'sheet')[0];if(!sheet)throw new Error('The workbook has no worksheets.');
+    let target='xl/worksheets/sheet1.xml';const relId=sheet.getAttribute('r:id')||sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    const relText=await zip.get('xl/_rels/workbook.xml.rels');if(relText&&relId){const rel=findNodes(xml(relText),'Relationship').find(n=>n.getAttribute('Id')===relId);if(rel){const path=rel.getAttribute('Target');target=path.startsWith('/')?path.slice(1):'xl/'+path.replace(/^\.\//,'');}}
+    const sheetText=await zip.get(target);if(!sheetText)throw new Error('The first XLSX worksheet could not be found.');
+    const sharedText=await zip.get('xl/sharedStrings.xml');const shared=sharedText?findNodes(xml(sharedText),'si').map(si=>findNodes(si,'t').map(t=>t.textContent).join('')):[];
+    const doc=xml(sheetText),sheetData=findNodes(doc,'sheetData')[0];if(!sheetData)throw new Error('The worksheet contains no data.');
+    const matrix=[];for(const row of childNodes(sheetData,'row')){const values=[];let sequential=0;
+      for(const cell of childNodes(row,'c')){const index=colIndex(cell.getAttribute('r')||'');const j=index>=0?index:sequential;sequential=j+1;const type=cell.getAttribute('t');let value='';
+        if(type==='inlineStr')value=findNodes(cell,'t').map(t=>t.textContent).join('');
+        else {const v=childNodes(cell,'v')[0]?.textContent??'';value=type==='s'?shared[Number(v)]??'':v;}
+        values[j]=value;
+      }
+      if(values.some(v=>String(v??'').trim()!==''))matrix.push(values);
+    }
+    if(matrix.length<2)throw new Error('The first worksheet needs a header row and invoice rows.');return matrixToData(matrix);
+  }
+  async function handleFile(file){if(!file)return;try{
+    const name=file.name||'Customer data';const ext=name.split('.').pop().toLowerCase();let data;
+    if(ext==='csv')data=parseCSV(await file.text());else if(ext==='xlsx')data=await parseXLSX(await file.arrayBuffer());else throw new Error('Choose a CSV or XLSX file.');
+    readData(data,name);
+  }catch(err){setView('import');setValidation(err.message||'The file could not be read.',false);toast(err.message||'The file could not be read.',true);}}
+  function init(){
+    $('asOfDate').value=iso(state.asOf);$('asOfDate').addEventListener('change',e=>{const d=parseDate(e.target.value);if(!d)return;state.asOf=d;recalculate();toast(`Exposure updated as of ${iso(d)}.`);});
+    document.querySelectorAll('[data-view]').forEach(n=>n.addEventListener('click',()=>setView(n.dataset.view)));
+    $('overviewImport').addEventListener('click',()=>setView('import'));
+    for(const id of ['overviewCustomers','watchlistAll'])$(id).addEventListener('click',()=>setView('customers'));
+    for(const id of ['exportCustomers','customerExport'])$(id).addEventListener('click',exportCustomers);
+    $('invoiceExport').addEventListener('click',exportInvoices);
+    $('downloadTemplate').addEventListener('click',()=>downloadCSV('PAYpredit_invoice_template.csv',FIELDS.map(x=>x[0]),[['Example Customer','INV-001','2026-01-01','2026-01-31','1000','USD','2026-02-05']]));
+    $('importDemo').addEventListener('click',loadDemo);$('analyzeButton').addEventListener('click',analyze);
+    $('customerSearch').addEventListener('input',renderCustomers);$('riskFilter').addEventListener('change',renderCustomers);
+    $('invoiceSearch').addEventListener('input',renderInvoices);$('invoiceFilter').addEventListener('change',renderInvoices);
+    $('dialogClose').addEventListener('click',()=>$('customerDialog').close());$('customerDialog').addEventListener('click',e=>{if(e.target===$('customerDialog'))$('customerDialog').close();});
+    const drop=$('dropzone'),input=$('fileInput');drop.addEventListener('click',()=>input.click());drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}});
+    input.addEventListener('change',()=>{handleFile(input.files?.[0]);input.value='';});
+    for(const event of ['dragenter','dragover'])drop.addEventListener(event,e=>{e.preventDefault();drop.classList.add('dragging');});
+    for(const event of ['dragleave','drop'])drop.addEventListener(event,e=>{e.preventDefault();drop.classList.remove('dragging');});
+    drop.addEventListener('drop',e=>handleFile(e.dataTransfer.files?.[0]));
+    state.silent=true;loadDemo();state.silent=false;setView('overview');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+  </script>
+</body>
+</html>
