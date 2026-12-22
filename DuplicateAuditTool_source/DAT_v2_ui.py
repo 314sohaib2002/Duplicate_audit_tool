@@ -35,6 +35,7 @@ import ast
 import queue
 import sys
 import threading
+import time
 import contextlib
 from concurrent.futures import CancelledError
 import tkinter as tk
@@ -111,6 +112,10 @@ class DuplicateAuditApp:
         self._tab_frames = { }
         self._last_folder = None
         self._saved_update = None         # file name of the last history update made from the current results
+        self._loading = { }               # 'history' / 'current' -> time the background load started
+        self._file_widgets = { }          # 'history' / 'current' -> its entry, Browse button, status label and busy bar
+        self._loading_ticker = False
+        self._run_active = False
         self.setup_styles()
         self.create_menu()
         self.create_frames()
@@ -259,7 +264,7 @@ class DuplicateAuditApp:
         self.results_frame = ttk.LabelFrame(self.root, text = ' Step 4 \u00b7 Review the results and save ', style = 'Step.TLabelframe')
         self.results_frame.pack(fill = tk.BOTH, expand = True, padx = 16, pady = 5)
 
-    def _file_row(self, row, caption, hint, path_var, browse_cmd, load_cmd):
+    def _file_row(self, kind, row, caption, hint, path_var, browse_cmd, load_cmd):
         '''One "choose a file" row. Returns the label that shows the load status.'''
         text = ttk.Frame(self.upload_frame)
         text.grid(row = row, column = 0, padx = (10, 6), pady = 6, sticky = 'w')
@@ -268,17 +273,25 @@ class DuplicateAuditApp:
         entry = ttk.Entry(self.upload_frame, textvariable = path_var)
         entry.grid(row = row, column = 1, padx = 6, pady = 6, sticky = 'we')
         entry.bind('<Return>', lambda _e: load_cmd())
-        ttk.Button(self.upload_frame, text = 'Browse...', style = 'Secondary.TButton', command = browse_cmd).grid(row = row, column = 2, padx = 6, pady = 6)
-        status = ttk.Label(self.upload_frame, text = 'Not loaded yet', foreground = '#777777', width = 30)
-        status.grid(row = row, column = 3, padx = (6, 10), pady = 6, sticky = 'w')
+        browse = ttk.Button(self.upload_frame, text = 'Browse...', style = 'Secondary.TButton', command = browse_cmd)
+        browse.grid(row = row, column = 2, padx = 6, pady = 6)
+        # Status cell: the text, plus a moving bar that is only shown while the file loads.
+        cell = ttk.Frame(self.upload_frame)
+        cell.grid(row = row, column = 3, padx = (6, 10), pady = 6, sticky = 'w')
+        status = ttk.Label(cell, text = 'Not loaded yet', foreground = '#777777', width = 30)
+        status.grid(row = 0, column = 0, sticky = 'w')
+        bar = ttk.Progressbar(cell, mode = 'indeterminate', length = 200)
+        bar.grid(row = 1, column = 0, sticky = 'we')
+        bar.grid_remove()
+        self._file_widgets[kind] = { 'entry': entry, 'browse': browse, 'status': status, 'bar': bar }
         return status
 
     def setup_data_upload_frame(self):
         self.upload_frame.columnconfigure(1, weight = 1)
         self.history_path_var = tk.StringVar()
         self.current_path_var = tk.StringVar()
-        self.history_status_label = self._file_row(0, 'History file', 'Records you have already checked', self.history_path_var, self.browse_history_file, self.load_history_data)
-        self.current_status_label = self._file_row(1, 'New records file', 'The records you want to check now', self.current_path_var, self.browse_current_file, self.load_current_data)
+        self.history_status_label = self._file_row('history', 0, 'History file', 'Records you have already checked', self.history_path_var, self.browse_history_file, self.load_history_data)
+        self.current_status_label = self._file_row('current', 1, 'New records file', 'The records you want to check now', self.current_path_var, self.browse_current_file, self.load_current_data)
 
     def setup_column_selection_frame(self):
         self.columns_summary_var = tk.StringVar()
@@ -453,41 +466,94 @@ class DuplicateAuditApp:
         return value.strip().strip('"').strip()
 
     def _set_file_status(self, label, text, ok):
-        label.config(text = text, foreground = '#2E7D32' if ok else '#C62828')
+        # ok: True = loaded (green), False = problem (red), None = in progress (blue)
+        label.config(text = text, foreground = { True: '#2E7D32', False: '#C62828', None: '#1565C0' }[ok])
 
     def load_history_data(self):
-        path = self._clean_path(self.history_path_var.get())
-        if not path:
-            messagebox.showerror('History file missing', 'Please choose your history file first (click "Browse...").')
-            return None
-
-        try:
-            with self._busy('Loading your history file...'):
-                self.processor.load_history_data(path)
-            self.history_path_var.set(path)
-            self._set_file_status(self.history_status_label, f'''Loaded: {len(self.processor.history_df):,} records''', True)
-            self.update_column_selection()
-        except Exception as exc:
-            self._set_file_status(self.history_status_label, 'Could not open this file', False)
-            self.update_status(f'''Error loading history data: {exc}''')
-            messagebox.showerror('Could not open the history file', f'''The file could not be opened. Please check it is a normal Excel or CSV file that is not open in another program.\n\nDetails: {exc}''')
+        self._start_load('history')
 
     def load_current_data(self):
-        path = self._clean_path(self.current_path_var.get())
-        if not path:
-            messagebox.showerror('New records file missing', 'Please choose the file with the new records first (click "Browse...").')
-            return None
+        self._start_load('current')
 
+    LOAD_TEXT = {
+        'history': ('History file', 'your history file', 'Please choose your history file first (click "Browse...").'),
+        'current': ('New records file', 'your new records file', 'Please choose the file with the new records first (click "Browse...").')}
+
+    def _start_load(self, kind):
+        '''Read a file in the background so the window stays responsive.'''
+        title, what, missing = self.LOAD_TEXT[kind]
+        path = self._clean_path((self.history_path_var if kind == 'history' else self.current_path_var).get())
+        if kind in self._loading:
+            return None
+        if not path:
+            messagebox.showerror(f'{title} missing', missing)
+            return None
+        widgets = self._file_widgets[kind]
+        if not os.path.isfile(path):
+            self._set_file_status(widgets['status'], 'File not found', False)
+            messagebox.showerror(f'{title} not found', f'The file could not be found:\n{path}\n\nPlease check the name or click "Browse..." to choose it again.')
+            return None
+        self._loading[kind] = time.monotonic()
+        self._set_file_status(widgets['status'], 'Loading... 0 s', None)
+        widgets['bar'].grid()
+        widgets['bar'].start(12)
+        widgets['entry'].state(['disabled'])
+        widgets['browse'].state(['disabled'])
+        self.update_status(f'Loading {what} ({os.path.basename(path)})...')
+        self._refresh_run_button()
+        self._start_loading_ticker()
+        threading.Thread(target = self._load_thread, args = (kind, path), daemon = True).start()
+
+    def _load_thread(self, kind, path):
+        # Runs off the main thread: reads the file only. Everything on screen is
+        # updated afterwards by _finish_load on the main thread.
+        error = None
         try:
-            with self._busy('Loading your new records file...'):
+            if kind == 'history':
+                self.processor.load_history_data(path)
+            else:
                 self.processor.load_current_data(path)
-            self.current_path_var.set(path)
-            self._set_file_status(self.current_status_label, f'''Loaded: {len(self.processor.current_df):,} records''', True)
-            self.update_column_selection()
         except Exception as exc:
-            self._set_file_status(self.current_status_label, 'Could not open this file', False)
-            self.update_status(f'''Error loading current data: {exc}''')
-            messagebox.showerror('Could not open the new records file', f'''The file could not be opened. Please check it is a normal Excel or CSV file that is not open in another program.\n\nDetails: {exc}''')
+            error = exc
+        self._schedule_ui_update(lambda: self._finish_load(kind, path, error))
+
+    def _start_loading_ticker(self):
+        if not self._loading_ticker:
+            self._loading_ticker = True
+            self.root.after(500, self._tick_loading)
+
+    def _tick_loading(self):
+        # Shows how long each file has been loading, so a big file does not look frozen.
+        if self._cancel_event.is_set() or not self._loading:
+            self._loading_ticker = False
+            return None
+        for kind, started in self._loading.items():
+            self._file_widgets[kind]['status'].config(text = f'''Loading... {int(time.monotonic() - started)} s''')
+        self.root.after(500, self._tick_loading)
+
+    def _finish_load(self, kind, path, error):
+        self._loading.pop(kind, None)
+        widgets = self._file_widgets[kind]
+        widgets['bar'].stop()
+        widgets['bar'].grid_remove()
+        widgets['entry'].state(['!disabled'])
+        widgets['browse'].state(['!disabled'])
+        if error is None:
+            frame = self.processor.history_df if kind == 'history' else self.processor.current_df
+            (self.history_path_var if kind == 'history' else self.current_path_var).set(path)
+            self._set_file_status(widgets['status'], f'''\u2714 Loaded: {len(frame):,} records''', True)
+            self.update_column_selection()
+        else:
+            title, what, _missing = self.LOAD_TEXT[kind]
+            self._set_file_status(widgets['status'], 'Could not open this file', False)
+            self.update_status(f'''Error loading {what}: {error}''')
+            messagebox.showerror(f'Could not open {what}', f'''The file could not be opened. Please check it is a normal Excel or CSV file that is not open in another program.\n\nDetails: {error}''')
+        self._refresh_run_button()
+
+    def _refresh_run_button(self):
+        '''"Run the check" is available only when no file is loading and no check is running.'''
+        busy = bool(self._loading) or self._run_active
+        self.run_button.state(['disabled' if busy else '!disabled'])
 
     # ------------------------------------------------------------------ step 2: columns
     def update_column_selection(self):
@@ -568,8 +634,11 @@ class DuplicateAuditApp:
 
     # ------------------------------------------------------------------ step 3: run
     def process_data(self):
-        if self._cancel_event.is_set() or (self._worker_thread is not None and self._worker_thread.is_alive()):
+        if self._cancel_event.is_set() or self._run_active or (self._worker_thread is not None and self._worker_thread.is_alive()):
             return
+        if self._loading:
+            messagebox.showinfo('Please wait', 'Your files are still loading. When both show "Loaded", click "Run the check".')
+            return None
         if self.processor.history_df is None:
             messagebox.showerror('Step 1 is not finished', 'Please choose and load your HISTORY file first.')
             return None
@@ -579,7 +648,8 @@ class DuplicateAuditApp:
         if not self.processor.key_columns:
             messagebox.showerror('Step 2 is not finished', 'No columns are selected. Click "Change columns..." and tick at least one.')
             return None
-        self.run_button.state(['disabled'])
+        self._run_active = True
+        self._refresh_run_button()
         self.progress_var.set(0)
         self.stage_var.set(self.STAGES[0][1])
         self._worker_thread = threading.Thread(target = self._process_data_thread, daemon = True)
@@ -597,7 +667,8 @@ class DuplicateAuditApp:
             self._schedule_ui_update(lambda e = exc: self._on_run_failed(e))
 
     def _on_run_failed(self, exc):
-        self.run_button.state(['!disabled'])
+        self._run_active = False
+        self._refresh_run_button()
         self.stage_var.set('The check could not be completed.')
         messagebox.showerror('The check could not be completed', f'''Something went wrong while checking your data.\n\nDetails: {exc}''')
 
@@ -612,7 +683,8 @@ class DuplicateAuditApp:
         try:
             self._fill_results()
         finally:
-            self.run_button.state(['!disabled'])
+            self._run_active = False
+            self._refresh_run_button()
 
     def _fill_results(self):
         result_df = self.processor.result_df
