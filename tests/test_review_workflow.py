@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -184,7 +185,19 @@ def step(name, fn):
 def load():
     app.history_path_var.set('"' + str(history_path) + '"')      # pasted paths come with quotes
     app.load_history_data()
+    # Loading runs in the background: the screen must show it straight away.
+    report["loading_text"] = app.history_status_label.cget("text")
+    report["run_disabled_while_loading"] = app.run_button.instate(["disabled"])
+    report["browse_disabled_while_loading"] = app._file_widgets["history"]["browse"].instate(["disabled"])
     app.current_path_var.set(str(work / "current.csv")); app.load_current_data()
+    root.after(50, wait_for_loaded)
+
+def wait_for_loaded():
+    if app._loading:
+        root.after(50, wait_for_loaded); return
+    step("loaded", loaded)
+
+def loaded():
     report["key_columns"] = list(app.processor.key_columns)
     report["status_labels"] = [app.history_status_label.cget("text"), app.current_status_label.cget("text")]
     app.process_data()
@@ -265,7 +278,10 @@ class WindowWorkflowTests(unittest.TestCase):
         self.assertEqual(r["errors"], [], r["errors"])
         # step 2 picks every shared column on its own; pasted quoted paths work
         self.assertEqual(r["key_columns"], list(HISTORY.columns))
-        self.assertEqual(r["status_labels"], ["Loaded: 5 records", "Loaded: 7 records"])
+        self.assertEqual(r["status_labels"], ["\u2714 Loaded: 5 records", "\u2714 Loaded: 7 records"])
+        self.assertTrue(r["loading_text"].startswith("Loading..."), r["loading_text"])
+        self.assertTrue(r["run_disabled_while_loading"])
+        self.assertTrue(r["browse_disabled_while_loading"])
         self.assertTrue(r["run_button_disabled_while_running"])
         self.assertTrue(r["run_button_enabled_after"])
         # results: cards, tab titles with counts, and the review tab is opened for the user
@@ -316,6 +332,133 @@ class WindowWorkflowTests(unittest.TestCase):
 
     def test_excel_history(self):
         self.check("xlsx")
+
+
+LOADING_SCRIPT = r'''
+import json, sys, time, tkinter as tk
+from pathlib import Path
+import pandas as pd
+
+source, work, mode = sys.argv[1:4]
+sys.path.insert(0, source)
+import DAT_v2_ui
+from DAT_v2_ui import DuplicateAuditApp
+
+work = Path(work)
+good = work / "good.csv"
+pd.DataFrame({"Invoice_Number": ["A1", "A2"], "Amount": [1.0, 2.0]}).to_csv(good, index=False)
+empty = work / "empty.csv"; empty.write_text("")
+messages = []
+DAT_v2_ui.messagebox.showerror = lambda title, msg, **kw: messages.append([title, msg])
+
+root = tk.Tk()
+root.geometry("1220x900+3000+0")      # real layout, but off the visible screen
+app = DuplicateAuditApp(root)
+widgets = app._file_widgets["history"]
+report = {"mode": mode}
+texts = set()
+ticks = [0]
+
+if mode in ("responsive", "close_during_load"):
+    seconds = 2.5 if mode == "responsive" else 30.0
+    original = app.processor._read_dataframe
+    def slow_read(path):
+        time.sleep(seconds)          # stands in for a big file
+        return original(path)
+    app.processor._read_dataframe = slow_read
+
+def close():
+    root.tk.call("after", 0, root.protocol("WM_DELETE_WINDOW"))
+
+def snapshot_controls(prefix):
+    report[prefix + "_bar_shown"] = widgets["bar"].winfo_manager() == "grid"
+    report[prefix + "_entry_disabled"] = widgets["entry"].instate(["disabled"])
+    report[prefix + "_browse_disabled"] = widgets["browse"].instate(["disabled"])
+    report[prefix + "_run_disabled"] = app.run_button.instate(["disabled"])
+    report[prefix + "_text"] = app.history_status_label.cget("text")
+
+def wait():
+    texts.add(app.history_status_label.cget("text"))
+    ticks[0] += 1                    # only counts if the window keeps running while the file loads
+    if app._loading:
+        root.after(20, wait); return
+    report["ticks_during_load"] = ticks[0]
+    report["texts"] = sorted(texts)
+    snapshot_controls("after")
+    report["rows"] = None if app.processor.history_df is None else len(app.processor.history_df)
+    close()
+
+def start():
+    root.update()
+    path = {"missing_file": work / "nope.csv", "bad_file": empty}.get(mode, good)
+    app.history_path_var.set(str(path))
+    t0 = time.monotonic()
+    app.load_history_data()
+    report["call_returned_in"] = round(time.monotonic() - t0, 3)      # must not wait for the file
+    snapshot_controls("during")
+    if mode == "close_during_load":
+        root.after(300, close)
+    elif mode == "missing_file":
+        snapshot_controls("after"); report["loading_after_call"] = bool(app._loading); close()
+    else:
+        wait()
+
+import atexit
+atexit.register(lambda: print("REPORT" + json.dumps({**report, "messages": messages}), flush=True))
+root.after(200, start)
+root.mainloop()
+raise AssertionError("Close handler returned without sys.exit")
+'''
+
+
+class FileLoadingTests(unittest.TestCase):
+    def run_child(self, mode):
+        with tempfile.TemporaryDirectory() as work:
+            started = time.monotonic()
+            child = subprocess.run(
+                [sys.executable, "-c", LOADING_SCRIPT, str(SOURCE_DIR), work, mode],
+                capture_output=True, text=True, timeout=90)
+            elapsed = time.monotonic() - started
+        self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
+        self.assertNotIn("Traceback", child.stderr, child.stderr)
+        line = [l for l in child.stdout.splitlines() if l.startswith("REPORT")][-1]
+        return json.loads(line[len("REPORT"):]), elapsed
+
+    def test_window_stays_responsive_and_shows_progress_while_a_file_loads(self):
+        r, _ = self.run_child("responsive")
+        self.assertLess(r["call_returned_in"], 0.5)                 # the click does not wait for the file
+        self.assertTrue(r["during_text"].startswith("Loading..."), r["during_text"])
+        self.assertTrue(r["during_bar_shown"])
+        self.assertTrue(r["during_entry_disabled"] and r["during_browse_disabled"])
+        self.assertTrue(r["during_run_disabled"])
+        # The window kept running for the whole 2.5 s load (a frozen window gets ~0 ticks).
+        self.assertGreater(r["ticks_during_load"], 40, r["ticks_during_load"])
+        self.assertTrue([t for t in r["texts"] if t in ("Loading... 1 s", "Loading... 2 s")], r["texts"])
+        self.assertEqual(r["after_text"], "\u2714 Loaded: 2 records")
+        self.assertFalse(r["after_bar_shown"])
+        self.assertFalse(r["after_entry_disabled"] or r["after_browse_disabled"])
+        self.assertFalse(r["after_run_disabled"])
+        self.assertEqual(r["rows"], 2)
+
+    def test_closing_the_window_while_a_file_is_loading_still_ends_the_program(self):
+        r, elapsed = self.run_child("close_during_load")
+        self.assertTrue(r["during_text"].startswith("Loading..."))
+        self.assertLess(elapsed, 20)          # the file would take 30 s; the program must not wait for it
+
+    def test_a_missing_file_gets_a_clear_message_and_nothing_is_left_loading(self):
+        r, _ = self.run_child("missing_file")
+        self.assertEqual(r["during_text"], "File not found")
+        self.assertFalse(r["loading_after_call"])
+        self.assertFalse(r["after_run_disabled"])
+        self.assertEqual([m[0] for m in r["messages"]], ["History file not found"])
+
+    def test_a_file_that_cannot_be_read_gets_a_clear_message_and_the_screen_recovers(self):
+        r, _ = self.run_child("bad_file")
+        self.assertEqual(r["after_text"], "Could not open this file")
+        self.assertFalse(r["after_bar_shown"])
+        self.assertFalse(r["after_entry_disabled"] or r["after_browse_disabled"] or r["after_run_disabled"])
+        self.assertEqual([m[0] for m in r["messages"]], ["Could not open your history file"])
+        self.assertIsNone(r["rows"])
 
 
 if __name__ == "__main__":
