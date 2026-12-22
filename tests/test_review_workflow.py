@@ -1,0 +1,322 @@
+"""Review tick boxes, history update and time-stamped saving.
+
+The processor tests run in-process. The window test drives the real Tk window in a
+child process (sys.exit on close would otherwise end the test run) and also proves
+that closing the window still ends the program.
+"""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+SOURCE_DIR = Path(__file__).resolve().parents[1] / "DuplicateAuditTool_source"
+sys.path.insert(0, str(SOURCE_DIR))
+from dat_v2_process import (  # noqa: E402
+    DuplicateAuditProcessor, timestamp_now, unique_path, updated_history_filename)
+
+HISTORY = pd.DataFrame({
+    "Vendor_ID": ["V101", "V202", "V303", "V404", "V505"],
+    "Vendor_Name": ["Acme Tools Ltd", "Beta Paper Ltd", "Gamma Parts Ltd", "Delta Foods Ltd", "Epsilon Print Ltd"],
+    "Invoice_Number": ["INV-100001", "INV-200002", "INV-300003", "INV-400004", "INV-500005"],
+    "Amount": [100.0, 200.0, 300.0, 400.0, 500.0],
+    "Date": ["2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16", "2026-01-17"],
+})
+# 1 exact duplicate, 4 possible duplicates, 2 new records.
+CURRENT = pd.DataFrame({
+    "Vendor_ID": ["V101", "V202", "V303", "V404", "V505", "X999", "X998"],
+    "Vendor_Name": ["Acme Tools Ltd", "Beta Paper Ltd", "Gamma Parts Ltd", "Delta Foods Ltd",
+                    "Epsilon Print Ltd", "Other Company", "Another Co"],
+    "Invoice_Number": ["INV-100001", "INV-200002", "INV-3O0003", "INV-400004-A", "INV-500005",
+                       "NEW-777001", "NEW-888002"],
+    "Amount": [100.0, 200.0, 300.0, 400.0, 500.0, 97.0, 12.5],
+    "Date": ["2026-01-13", "2026-01-20", "2026-01-15", "2026-01-16", "2026-02-17",
+             "2026-02-14", "2026-02-15"],
+})
+
+
+def audited_processor():
+    processor = DuplicateAuditProcessor(db_path=":memory:")
+    processor.history_df = HISTORY.copy()
+    processor.current_df = CURRENT.copy()
+    processor.set_key_columns(list(HISTORY.columns))
+    processor.process_data()
+    return processor
+
+
+class NamingTests(unittest.TestCase):
+    def test_timestamp_is_date_and_time_and_file_name_safe(self):
+        self.assertEqual(timestamp_now(datetime(2026, 12, 22, 14, 5, 9)), "2026-12-22_14-05-09")
+        self.assertRegex(timestamp_now(), r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$")
+
+    def test_updated_history_filename(self):
+        stamp = "2026-12-22_14-05-09"
+        self.assertEqual(updated_history_filename(r"C:\data\history.xlsx", stamp),
+                         "history_2026-12-22_14-05-09_updated.xlsx")
+        self.assertEqual(updated_history_filename("/x/history.csv", stamp),
+                         "history_2026-12-22_14-05-09_updated.csv")
+        # Old Excel formats cannot be written, so they come back as .xlsx.
+        self.assertTrue(updated_history_filename("history.xls", stamp).endswith(".xlsx"))
+        self.assertTrue(updated_history_filename("history.xlsb", stamp).endswith(".xlsx"))
+        self.assertEqual(updated_history_filename(None, stamp), "history_2026-12-22_14-05-09_updated.xlsx")
+
+    def test_a_previous_stamp_is_replaced_not_stacked(self):
+        name = updated_history_filename("history_2026-12-01_09-00-00_updated.xlsx", "2026-12-22_14-05-09")
+        self.assertEqual(name, "history_2026-12-22_14-05-09_updated.xlsx")
+
+    def test_unique_path_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = unique_path(str(Path(folder) / "a.xlsx"))
+            Path(first).write_text("x")
+            second = unique_path(str(Path(folder) / "a.xlsx"))
+            Path(second).write_text("x")
+            third = unique_path(str(Path(folder) / "a.xlsx"))
+            self.assertEqual([Path(p).name for p in (first, second, third)],
+                             ["a.xlsx", "a_2.xlsx", "a_3.xlsx"])
+
+
+class HistoryUpdateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.processor = audited_processor()
+        cls.potential = cls.processor.potential_duplicate_indices()
+
+    def test_fixture_has_all_three_kinds(self):
+        self.assertEqual(self.processor.get_match_counts(), (1, 4, 2))
+
+    def test_default_adds_only_new_records(self):
+        updated = self.processor.build_updated_history()
+        self.assertEqual(len(updated), len(HISTORY) + 2)
+        self.assertEqual(list(updated.columns), list(HISTORY.columns))
+
+    def test_ticked_possible_duplicates_are_added_after_the_new_records_in_file_order(self):
+        ticked = [self.potential[0], self.potential[2]]
+        updated = self.processor.build_updated_history(include_potential=ticked)
+        self.assertEqual(len(updated), len(HISTORY) + 2 + 2)
+        self.assertEqual(list(updated.columns), list(HISTORY.columns))
+        self.assertNotIn("Match_Status", updated.columns)
+        new_ids = [int(i) for i in self.processor.get_results_by_status("New_entry").index]
+        expected = CURRENT.loc[sorted(set(ticked) | set(new_ids)), "Invoice_Number"].tolist()
+        self.assertEqual(updated.iloc[len(HISTORY):]["Invoice_Number"].tolist(), expected)
+
+    def test_unticked_possible_duplicates_are_left_out(self):
+        updated = self.processor.build_updated_history(include_potential=[self.potential[0]])
+        added = updated.iloc[len(HISTORY):]
+        self.assertEqual(len(added), 2 + 1)                  # 2 new records + the 1 ticked
+        # Compare whole rows: some invoice numbers also exist in the history itself.
+        left_out = CURRENT.loc[self.potential[1:]].to_dict("records")
+        self.assertFalse([row for row in left_out if row in added.to_dict("records")])
+
+    def test_exact_matches_and_unknown_ids_can_never_be_added(self):
+        exact_id = int(self.processor.get_results_by_status("Exact_match").index[0])
+        updated = self.processor.build_updated_history(include_potential=[exact_id, 9999])
+        self.assertEqual(len(updated), len(HISTORY) + 2)
+
+    def test_original_history_is_not_modified(self):
+        before = len(self.processor.history_df)
+        self.processor.build_updated_history(include_potential=self.potential)
+        self.assertEqual(len(self.processor.history_df), before)
+
+    def test_review_log_records_every_decision(self):
+        ticked = [self.potential[1]]
+        log = self.processor.build_review_log(ticked, reviewed_at=datetime(2026, 12, 22, 14, 5, 9), reviewed_by="tester")
+        self.assertEqual(len(log), 4)
+        self.assertEqual(sorted(log["Reviewer_Decision"].value_counts().to_dict().items()),
+                         [("Added to history", 1), ("Disregarded", 3)])
+        self.assertEqual(set(log["Reviewed_At"]), {"2026-12-22 14:05:09"})
+        self.assertEqual(set(log["Reviewed_By"]), {"tester"})
+        self.assertNotIn("Top_K_Indices", log.columns)
+
+    def test_save_results_uses_the_given_base_name_and_returns_the_paths(self):
+        with tempfile.TemporaryDirectory() as folder:
+            written = self.processor.save_results(folder, base_name="audit_results_2026-12-22_14-05-09")
+            names = sorted(Path(p).name for p in written)
+            self.assertEqual(names, [
+                "audit_results_2026-12-22_14-05-09_Exact_match.xlsx",
+                "audit_results_2026-12-22_14-05-09_New_entry.xlsx",
+                "audit_results_2026-12-22_14-05-09_Potential_duplicate.xlsx",
+                "audit_results_2026-12-22_14-05-09_all.xlsx"])
+            self.assertTrue(all(Path(p).exists() for p in written))
+
+
+WINDOW_SCRIPT = r'''
+import json, re, sys, tkinter as tk
+from pathlib import Path
+import pandas as pd
+
+source, work, ext, history_json, current_json = sys.argv[1:6]
+sys.path.insert(0, source)
+import DAT_v2_ui
+from DAT_v2_ui import DuplicateAuditApp
+
+work = Path(work)
+out_dir = work / "out"; out_dir.mkdir()
+history = pd.read_json(history_json); current = pd.read_json(current_json)
+history["Date"] = history["Date"].astype(str).str[:10]; current["Date"] = current["Date"].astype(str).str[:10]
+history_path = work / ("history." + ext)
+if ext == "csv": history.to_csv(history_path, index=False)
+else: history.to_excel(history_path, index=False)
+current.to_csv(work / "current.csv", index=False)
+
+messages = []
+DAT_v2_ui.filedialog.askdirectory = lambda **kw: str(out_dir)
+DAT_v2_ui.messagebox.askyesno = lambda title, msg, **kw: (messages.append([title, msg]), title != "Use the updated history?")[1]
+DAT_v2_ui.messagebox.showinfo = lambda title, msg, **kw: messages.append([title, msg])
+DAT_v2_ui.messagebox.showerror = lambda title, msg, **kw: messages.append(["ERROR " + title, msg])
+
+root = tk.Tk()
+root.geometry("1220x900+3000+0")      # real layout, but off the visible screen
+app = DuplicateAuditApp(root)
+app.processor.engine.db_path = str(work / "audit.db")
+report = {"errors": []}
+
+def step(name, fn):
+    try: fn()
+    except BaseException as exc:
+        report["errors"].append(name + ": " + repr(exc))
+
+def load():
+    app.history_path_var.set('"' + str(history_path) + '"')      # pasted paths come with quotes
+    app.load_history_data()
+    app.current_path_var.set(str(work / "current.csv")); app.load_current_data()
+    report["key_columns"] = list(app.processor.key_columns)
+    report["status_labels"] = [app.history_status_label.cget("text"), app.current_status_label.cget("text")]
+    app.process_data()
+    report["run_button_disabled_while_running"] = app.run_button.instate(["disabled"])
+    root.after(50, wait_for_results)
+
+def wait_for_results():
+    if app._worker_thread.is_alive() or app.card_vars["New_entry"].get() == "-":
+        root.after(50, wait_for_results); return
+    step("review", review)
+    root.after(0, lambda: root.tk.call("after", 0, root.protocol("WM_DELETE_WINDOW")))
+
+def real_click(item):
+    tv = app._review_tv
+    x, y, w, h = tv.bbox(item, "#1")
+    tv.event_generate("<Button-1>", x = x + w // 2, y = y + h // 2)
+    root.update()
+
+def review():
+    report["cards"] = {k: v.get() for k, v in app.card_vars.items()}
+    report["tabs"] = [app.results_notebook.tab(t, "text") for t in app.results_notebook.tabs()]
+    report["selected_tab"] = app.results_notebook.tab(app.results_notebook.select(), "text")
+    report["run_button_enabled_after"] = not app.run_button.instate(["disabled"])
+    root.update()
+    items = list(app._review_items.items())
+    report["potential_rows"] = len(items)
+    report["initially_ticked"] = len(app._review_checked)
+    # Real mouse click on the tick box of rows 1 and 3.
+    real_click(items[0][1]); real_click(items[2][1])
+    report["after_two_clicks"] = sorted(app._review_checked)
+    report["glyphs"] = [app._review_tv.set(i, app.CHECK_COL_NAME) for _, i in items]
+    real_click(items[2][1])                               # untick again
+    report["after_untick"] = sorted(app._review_checked)
+    app.tick_all(True); report["tick_all"] = len(app._review_checked)
+    app.tick_all(False); report["untick_all"] = len(app._review_checked)
+    app._set_review_checked(items[0][0], True); app._set_review_checked(items[3][0], True)
+    report["ticked_ids"] = sorted(app._review_checked)
+    report["counter"] = app.review_count_var.get()
+    app.update_history()
+    app.save_results()
+    app.update_history()                                  # a second update must not overwrite the first
+    report["messages"] = messages
+    report["files"] = sorted(p.name for p in out_dir.iterdir())
+    updated = sorted(p for p in out_dir.iterdir() if "_updated" in p.name)
+    report["updated_rows"] = []
+    for p in updated:
+        frame = pd.read_csv(p) if p.suffix == ".csv" else pd.read_excel(p)
+        report["updated_rows"].append([p.name, len(frame), sorted(frame["Invoice_Number"].tolist()[len(history):])])
+    log = sorted(p for p in out_dir.iterdir() if p.name.startswith("review_decisions"))
+    report["log"] = [] if not log else pd.read_excel(log[0])[["Invoice_Number", "Reviewer_Decision"]].values.tolist()
+    report["log_columns"] = [] if not log else list(pd.read_excel(log[0]).columns)
+    report["original_history_rows"] = len(pd.read_csv(history_path) if ext == "csv" else pd.read_excel(history_path))
+
+def finish_report():
+    print("REPORT" + json.dumps(report, default=str), flush=True)
+
+import atexit; atexit.register(finish_report)
+root.after(200, lambda: step("load", load))
+root.mainloop()
+raise AssertionError("Close handler returned without sys.exit")
+'''
+
+
+class WindowWorkflowTests(unittest.TestCase):
+    def run_window(self, ext):
+        with tempfile.TemporaryDirectory() as work:
+            child = subprocess.run(
+                [sys.executable, "-c", WINDOW_SCRIPT, str(SOURCE_DIR), work, ext,
+                 HISTORY.to_json(), CURRENT.to_json()],
+                capture_output=True, text=True, timeout=120)
+            self.assertEqual(child.returncode, 0, child.stdout + child.stderr)   # window close ends the program
+            self.assertNotIn("Traceback", child.stderr, child.stderr)
+            line = [l for l in child.stdout.splitlines() if l.startswith("REPORT")][-1]
+            return json.loads(line[len("REPORT"):])
+
+    def check(self, ext):
+        r = self.run_window(ext)
+        self.assertEqual(r["errors"], [], r["errors"])
+        # step 2 picks every shared column on its own; pasted quoted paths work
+        self.assertEqual(r["key_columns"], list(HISTORY.columns))
+        self.assertEqual(r["status_labels"], ["Loaded: 5 records", "Loaded: 7 records"])
+        self.assertTrue(r["run_button_disabled_while_running"])
+        self.assertTrue(r["run_button_enabled_after"])
+        # results: cards, tab titles with counts, and the review tab is opened for the user
+        self.assertEqual(r["cards"], {"Exact_match": "1", "Potential_duplicate": "4", "New_entry": "2"})
+        self.assertIn("Possible duplicates - please review (4)", r["tabs"])
+        self.assertEqual(r["selected_tab"], "Possible duplicates - please review (4)")
+        # tick boxes: all unticked by default; a real mouse click toggles; tick/untick all work
+        self.assertEqual((r["potential_rows"], r["initially_ticked"]), (4, 0))
+        self.assertEqual(len(r["after_two_clicks"]), 2)
+        self.assertEqual(r["glyphs"].count("\u2611"), 2)
+        self.assertEqual(len(r["after_untick"]), 1)
+        self.assertEqual((r["tick_all"], r["untick_all"]), (4, 0))
+        self.assertEqual(len(r["ticked_ids"]), 2)
+        self.assertEqual(r["counter"], "2 of 4 ticked - these will be added to your history")
+        # files: time-stamped names, nothing overwritten, original history untouched
+        stamp = r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}"
+        files = r["files"]
+        out_ext = ext
+        updated = [f for f in files if f.endswith("_updated." + out_ext) or "_updated_2." in f]
+        self.assertEqual(len(updated), 2, files)
+        self.assertRegex(updated[0], rf"^history_{stamp}_updated(_2)?\.{out_ext}$")
+        self.assertEqual(len(set(updated)), 2)
+        self.assertEqual(len([f for f in files if f.startswith("review_decisions_")]), 2, files)
+        for kind in ("all", "Exact_match", "Potential_duplicate", "New_entry"):
+            self.assertEqual(len([f for f in files if re.fullmatch(rf"audit_results_{stamp}_{kind}\.xlsx", f)]), 1, files)
+        self.assertEqual(r["original_history_rows"], 5)
+        # content: 5 history + 2 new + the 2 ticked = 9 rows; unticked ones are not in the file
+        self.assertEqual(r["updated_rows"][0][1], 9)
+        added = r["updated_rows"][0][2]
+        self.assertEqual(len(added), 4)
+        self.assertEqual({"NEW-777001", "NEW-888002"} - set(added), set())
+        decisions = dict(r["log"])
+        self.assertEqual(sorted(decisions.values()).count("Added to history"), 2)
+        self.assertEqual(sorted(decisions.values()).count("Disregarded"), 2)
+        self.assertTrue({"Reviewer_Decision", "Reviewed_At", "Reviewed_By"} <= set(r["log_columns"]))
+        titles = [m[0] for m in r["messages"]]
+        self.assertIn("Update the history?", titles)
+        self.assertIn("Results saved", titles)
+        self.assertIn("History updated", titles)
+        self.assertFalse([t for t in titles if t.startswith("ERROR")], r["messages"])
+        # the second update warns that one was already saved
+        confirms = [m[1] for m in r["messages"] if m[0] == "Update the history?"]
+        self.assertNotIn("already saved", confirms[0])
+        self.assertIn("already saved", confirms[1])
+
+    def test_csv_history(self):
+        self.check("csv")
+
+    def test_excel_history(self):
+        self.check("xlsx")
+
+
+if __name__ == "__main__":
+    unittest.main()
