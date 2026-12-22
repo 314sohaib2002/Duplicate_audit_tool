@@ -15,6 +15,7 @@ OFFLINE on the SQLAuditEngine:
 import os
 import sys
 import logging
+import threading
 from typing import Callable, Dict, List, Optional, Any, Tuple
 import pandas as pd
 from audit_engine import SQLAuditEngine
@@ -54,7 +55,8 @@ class DuplicateAuditProcessor:
     def __init__(self, db_path: str = DEFAULT_DB,
                  status_callback: Optional[Callable[[str], None]] = None,
                  progress_callback: Optional[Callable[[float], None]] = None,
-                 strict: bool = False):
+                 strict: bool = False,
+                 cancel_event: Optional[threading.Event] = None):
         self.db_path = db_path
         self._status_cb = status_callback
         self._progress_cb = progress_callback
@@ -63,6 +65,7 @@ class DuplicateAuditProcessor:
             status_callback=status_callback,
             progress_callback=progress_callback,
             strict=strict,
+            cancel_event=cancel_event,
         )
         self.history_df = None
         self.current_df = None
