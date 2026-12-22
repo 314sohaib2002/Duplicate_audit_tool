@@ -38,6 +38,9 @@ import re
 import time
 import sqlite3
 import logging
+import threading
+from concurrent.futures import CancelledError
+from contextlib import closing
 from typing import Callable, Dict, List, Optional
 import numpy as np
 import pandas as pd
@@ -76,7 +79,9 @@ class SQLAuditEngine:
     def __init__(self, db_path: str = ':memory:',
                  status_callback: Optional[Callable[[str], None]] = None,
                  progress_callback: Optional[Callable[[float], None]] = None,
-                 strict: bool = False):
+                 strict: bool = False,
+                 cancel_event: Optional[threading.Event] = None):
+        self._cancel_event = cancel_event if cancel_event is not None else threading.Event()
         self.strict = strict
         self.db_path = db_path
         self._status_cb = status_callback
@@ -89,26 +94,35 @@ class SQLAuditEngine:
         self.result_df = None
         self.timings = {}
 
+    def _check_cancelled(self) -> None:
+        if self._cancel_event.is_set():
+            raise CancelledError('Audit cancelled')
+
     def _status(self, msg: str) -> None:
+        self._check_cancelled()
         logger.info(msg)
         if self._status_cb:
             try:
                 self._status_cb(msg)
             except Exception:
                 pass
+        self._check_cancelled()
 
     def _progress(self, value: float) -> None:
+        self._check_cancelled()
         if self._progress_cb:
             try:
                 self._progress_cb(value)
             except Exception:
                 pass
+        self._check_cancelled()
 
     def load(self, history_df: pd.DataFrame, current_df: pd.DataFrame,
              columns: Optional[List[str]] = None,
              type_overrides: Optional[Dict[str, str]] = None,
              role_overrides: Optional[Dict[str, str]] = None,
              history_path: Optional[str] = None) -> None:
+        self._check_cancelled()
         self.history_df = history_df.reset_index(drop=True)
         self.current_df = current_df.reset_index(drop=True)
         self.history_path = history_path
@@ -121,6 +135,7 @@ class SQLAuditEngine:
         self._status('\n' + describe(self.profiles, self.roles))
 
     def _norm_frame(self, df: pd.DataFrame) -> pd.DataFrame:
+        self._check_cancelled()
         r = self.roles
         out = pd.DataFrame(index=df.index)
         inv_col = r.get('invoice_number')
@@ -128,6 +143,7 @@ class SQLAuditEngine:
         out['inv_canon'] = df[inv_col].map(canon_id) if inv_col else ''
         benign_tbl = str.maketrans('', '', self._BENIGN_CHARS)
         out['inv_benign'] = out['inv_raw'].str.upper().str.translate(benign_tbl)
+        self._check_cancelled()
         amt_col = r.get('amount')
         out['amt_cents'] = df[amt_col].map(amount_cents) if amt_col else None
         out['amt_signed'] = df[amt_col].map(amount_signed) if amt_col else None
@@ -136,6 +152,7 @@ class SQLAuditEngine:
         vname_col = r.get('vendor_name')
         out['vname_raw'] = df[vname_col].map(_base_string) if vname_col else ''
         out['vname_canon'] = df[vname_col].map(canon_name_tokens) if vname_col else ''
+        self._check_cancelled()
         scope_cols = r.get('scope') or []
         if scope_cols:
             out['scope'] = df[scope_cols].astype(object).apply(lambda col: col.map(canon_code)).apply('|'.join, axis=1)
@@ -149,6 +166,7 @@ class SQLAuditEngine:
         else:
             out['dt'] = pd.array([None] * len(df), dtype='Int64')
         out['inv_prefix'] = out['inv_canon'].str[:4]
+        self._check_cancelled()
         return out
 
     @staticmethod
@@ -308,7 +326,9 @@ class SQLAuditEngine:
             for n in uniq}
         token_df = Counter(t for toks in name_tokens.values() for t in toks)
         for i, a in enumerate(uniq):
+            self._check_cancelled()
             for b in uniq[i + 1:]:
+                self._check_cancelled()
                 if self._vendor_name_sim(a, b) >= self.VENDOR_CLUSTER:
                     union(a, b)
                     continue
@@ -372,9 +392,9 @@ class SQLAuditEngine:
             ok = n == len(self.history_df)
         return bool(ok)
 
-    @staticmethod
-    def _iter_rows(nf: pd.DataFrame):
+    def _iter_rows(self, nf: pd.DataFrame):
         for rid, row in nf.iterrows():
+            self._check_cancelled()
             yield (
                 int(rid),
                 row['vid'],
@@ -462,6 +482,7 @@ class SQLAuditEngine:
         cur = conn.cursor()
         total = 0
         for tag, sql in blocks.items():
+            self._check_cancelled()
             t0 = time.time()
             cur.execute(f"INSERT OR IGNORE INTO cand (c_rid, h_rid, block) SELECT q.c_rid, q.h_rid, '{tag}' FROM ({sql}) q")
             n = cur.rowcount
@@ -827,8 +848,19 @@ class SQLAuditEngine:
         return getattr(self, '_lbl_date', 'date')
 
     def run(self) -> pd.DataFrame:
+        self._check_cancelled()
         if self.history_df is None or self.current_df is None:
             raise ValueError('Call load() first')
+        # Always release SQLite resources, including on cancellation or errors.
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.set_progress_handler(lambda: int(self._cancel_event.is_set()), 1000)
+            try:
+                return self._run(conn)
+            except sqlite3.OperationalError:
+                self._check_cancelled()
+                raise
+
+    def _run(self, conn: sqlite3.Connection) -> pd.DataFrame:
         t_all = time.time()
         self._progress(5)
         self._has_vendor_id = bool(self.roles.get('vendor_id'))
@@ -838,7 +870,6 @@ class SQLAuditEngine:
         if not self._has_vendor_id:
             self._status('No vendor/party-ID column detected — vendor identity will be judged on the name column alone.')
         self._build_reason_labels()
-        conn = sqlite3.connect(self.db_path)
         self._ensure_schema(conn)
         reuse_history = self._history_cache_valid(conn)
 
@@ -911,6 +942,7 @@ class SQLAuditEngine:
         recur_seq = {}
         n_pairs = 0
         for row in conn.execute(q):
+            self._check_cancelled()
             n_pairs += 1
             c = dict(zip(FIELDS, row[3:10]))
             h = dict(zip(FIELDS, row[10:17]))
@@ -929,11 +961,11 @@ class SQLAuditEngine:
                     TIER_RANK[cur_best['tier']], cur_best['score'], bool(cur_best.get('date_eq'))):
                 best[c_rid] = verdict
             topk.setdefault(c_rid, []).append((h_rid, verdict['score']))
-        conn.close()
 
         # ---- recurring-series demotion ----
         demoted = 0
         for c_rid in list(best.keys()):
+            self._check_cancelled()
             v = best[c_rid]
             if not v.get('vendor_full', True) or v.get('date_eq'):
                 continue
@@ -962,6 +994,7 @@ class SQLAuditEngine:
         roll_demoted = 0
         if cohort_sigs:
             for c_rid in list(best.keys()):
+                self._check_cancelled()
                 v = best[c_rid]
                 if v.get('test') != 'T5':
                     continue
@@ -979,6 +1012,7 @@ class SQLAuditEngine:
         t0 = time.time()
         records = []
         for i in range(len(self.current_df)):
+            self._check_cancelled()
             row = self.current_df.iloc[i].to_dict()
             v = best.get(i)
             if v is None:

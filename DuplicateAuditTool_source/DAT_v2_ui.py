@@ -18,11 +18,15 @@ Run:  python DAT_v2_ui.py
 '''
 import os
 import ast
+import queue
+import sys
 import threading
+from concurrent.futures import CancelledError
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
 from dat_v2_process import DuplicateAuditProcessor
 
 class DuplicateAuditApp:
@@ -37,7 +41,10 @@ class DuplicateAuditApp:
         self.root = root
         self.root.title('Duplicate Audit Tool v2 (offline / SQL)')
         self.root.geometry('1280x860')
-        self.processor = DuplicateAuditProcessor(status_callback = self._on_status, progress_callback = self._on_progress, strict = True)
+        self._cancel_event = threading.Event()
+        self._worker_thread = None
+        self._ui_updates = queue.Queue()
+        self.processor = DuplicateAuditProcessor(status_callback = self._on_status, progress_callback = self._on_progress, strict = True, cancel_event = self._cancel_event)
         self._treeview_row_map = { }
         self.create_menu()
         self.create_frames()
@@ -46,6 +53,48 @@ class DuplicateAuditApp:
         self.setup_process_frame()
         self.setup_results_frame()
         self.setup_status_bar()
+        self.root.after(50, self._drain_ui_updates)
+        self.root.protocol('WM_DELETE_WINDOW', self.on_close)
+
+    def on_close(self):
+        if self._cancel_event.is_set():
+            return
+        self._cancel_event.set()
+        # Allow normal cleanup first; force exit if another thread keeps us alive.
+        backstop = threading.Timer(5.0, os._exit, args = (0,))
+        backstop.daemon = True
+        backstop.start()
+        try:
+            try:
+                if self._worker_thread is not None:
+                    self._worker_thread.join(timeout = 1.0)
+                plt.close('all')
+            finally:
+                try:
+                    self.root.quit()
+                finally:
+                    self.root.destroy()
+        finally:
+            sys.exit(0)
+
+    def _schedule_ui_update(self, callback):
+        if not self._cancel_event.is_set():
+            self._ui_updates.put(callback)
+
+    def _drain_ui_updates(self):
+        # Only the main thread touches Tk, including scheduling callbacks.
+        if self._cancel_event.is_set():
+            return
+        # Keep polling even if a callback raises and Tk reports its exception.
+        self.root.after(50, self._drain_ui_updates)
+        for _ in range(100):
+            if self._cancel_event.is_set():
+                return
+            try:
+                callback = self._ui_updates.get_nowait()
+            except queue.Empty:
+                break
+            callback()
 
     def create_menu(self):
         menubar = tk.Menu(self.root)
@@ -147,7 +196,8 @@ class DuplicateAuditApp:
         self.results_notebook.pack(fill = tk.BOTH, expand = True)
         self.summary_tab = ttk.Frame(self.results_notebook)
         self.results_notebook.add(self.summary_tab, text = 'Summary')
-        (self.fig, self.ax) = plt.subplots(figsize = (5, 4))
+        self.fig = Figure(figsize = (5, 4))
+        self.ax = self.fig.add_subplot(111)
         self.canvas = FigureCanvasTkAgg(self.fig, master = self.summary_tab)
         self.canvas.get_tk_widget().pack(fill = tk.BOTH, expand = True)
         for label, match_type in self.TABS:
@@ -181,17 +231,17 @@ class DuplicateAuditApp:
         ttk.Label(self.status_frame, textvariable = self.status_var, relief = tk.SUNKEN, anchor = tk.W).pack(fill = tk.X)
 
     def _on_status(self, message: str):
-        # Thread-safe: schedule the label update on the Tk main loop.
+        # Queue the label update for the Tk main thread.
         try:
             short = message.strip().splitlines()[-1][:160]
-            self.root.after(0, (lambda m = short: self.status_var.set(m)))
+            self._schedule_ui_update(lambda m = short: self.status_var.set(m))
         except Exception:
             pass
 
     def _on_progress(self, value: float):
-        # Thread-safe: schedule the progress-bar update on the Tk main loop.
+        # Queue the progress-bar update for the Tk main thread.
         try:
-            self.root.after(0, (lambda v = value: self.progress_var.set(v)))
+            self._schedule_ui_update(lambda v = value: self.progress_var.set(v))
         except Exception:
             pass
 
@@ -279,6 +329,8 @@ class DuplicateAuditApp:
         self.update_status(f'''Selected {len(selected)} key columns for matching''')
 
     def process_data(self):
+        if self._cancel_event.is_set() or (self._worker_thread is not None and self._worker_thread.is_alive()):
+            return
         if self.processor.history_df is None:
             messagebox.showerror('Error', 'Please load history data first')
             return None
@@ -288,16 +340,19 @@ class DuplicateAuditApp:
         if not self.processor.key_columns:
             messagebox.showerror('Error', 'Please select key columns for matching')
             return None
-        threading.Thread(target = self._process_data_thread, daemon = True).start()
+        self._worker_thread = threading.Thread(target = self._process_data_thread, daemon = True)
+        self._worker_thread.start()
 
     def _process_data_thread(self):
         try:
             self.processor.process_data()
-            self.root.after(0, self.update_results_display)
+            self._schedule_ui_update(self.update_results_display)
+        except CancelledError:
+            pass
         except Exception as exc:
             self.update_status(f'''Error processing data: {exc}''')
             # `exc` is unbound once the except block exits, so bind it now.
-            self.root.after(0, (lambda e = exc: messagebox.showerror('Error', f'''Failed to process data: {e}''')))
+            self._schedule_ui_update(lambda e = exc: messagebox.showerror('Error', f'''Failed to process data: {e}'''))
 
     def update_results_display(self):
         result_df = self.processor.result_df
