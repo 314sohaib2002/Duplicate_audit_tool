@@ -9,3 +9,8 @@ DAT-pinewood/
 data-iv/*.xlsx
 data-iv/structured_data*/
 data-iv/duplicate_check_results*/
+DuplicateAuditTool_source/validation_review_20261222/
+DuplicateAuditTool_source/Data_testing/
+*.spec
+/build
+build
