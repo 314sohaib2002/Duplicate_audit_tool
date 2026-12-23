@@ -461,5 +461,56 @@ class FileLoadingTests(unittest.TestCase):
         self.assertIsNone(r["rows"])
 
 
+STRICT_SCRIPT = r'''
+import json, sys, tkinter as tk
+
+sys.path.insert(0, sys.argv[1])
+import DAT_v2_ui
+from DAT_v2_ui import DuplicateAuditApp
+
+def entries(menu):
+    found = {}
+    for i in range(menu.index("end") + 1):
+        try: found[menu.entrycget(i, "label")] = i
+        except tk.TclError: pass          # the tear-off entry has no label
+    return found
+
+root = tk.Tk()
+root.geometry("1220x900+3000+0")          # real layout, but off the visible screen
+app = DuplicateAuditApp(root)
+menubar = root.nametowidget(root.cget("menu"))
+settings = menubar.nametowidget(menubar.entrycget(entries(menubar)["Settings"], "menu"))
+strict_entry = [i for label, i in entries(settings).items() if label.startswith("Strict mode")][0]
+report = {
+    "constant": DAT_v2_ui.STRICT_MODE_DEFAULT,
+    "box_ticked_at_start": bool(app.strict_var.get()),
+    "engine_strict_at_start": bool(app.processor.engine.strict),
+}
+settings.invoke(strict_entry)             # tick the box
+report["box_ticked_after_click"] = bool(app.strict_var.get())
+report["engine_strict_after_click"] = bool(app.processor.engine.strict)
+settings.invoke(strict_entry)             # untick it again
+report["engine_strict_after_second_click"] = bool(app.processor.engine.strict)
+root.destroy()
+print("REPORT" + json.dumps(report), flush=True)
+'''
+
+
+class StrictModeDefaultTests(unittest.TestCase):
+    def test_the_window_starts_with_strict_mode_off_and_the_settings_box_still_switches_it(self):
+        child = subprocess.run([sys.executable, "-c", STRICT_SCRIPT, str(SOURCE_DIR)],
+                               capture_output=True, text=True, timeout=90)
+        self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
+        self.assertNotIn("Traceback", child.stderr, child.stderr)
+        line = [l for l in child.stdout.splitlines() if l.startswith("REPORT")][-1]
+        r = json.loads(line[len("REPORT"):])
+        self.assertIs(r["constant"], False)
+        self.assertFalse(r["box_ticked_at_start"])
+        self.assertFalse(r["engine_strict_at_start"])              # what the audit really runs with
+        self.assertTrue(r["box_ticked_after_click"])
+        self.assertTrue(r["engine_strict_after_click"])
+        self.assertFalse(r["engine_strict_after_second_click"])
+
+
 if __name__ == "__main__":
     unittest.main()
