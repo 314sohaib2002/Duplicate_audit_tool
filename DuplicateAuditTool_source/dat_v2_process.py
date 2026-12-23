@@ -13,14 +13,52 @@ OFFLINE on the SQLAuditEngine:
     - results carry Audit_Tier + human-readable Match_Reason
 """
 import os
+import re
 import sys
+import getpass
 import logging
-from typing import Callable, Dict, List, Optional, Any, Tuple
+import threading
+from datetime import datetime
+from typing import Callable, Dict, Iterable, List, Optional, Any, Tuple
 import pandas as pd
 from audit_engine import SQLAuditEngine
 from column_classifier import classify_columns, infer_roles, describe
 
 logger = logging.getLogger(__name__)
+
+# File-name stamp: sortable and safe on Windows (no ':' or spaces).
+TIMESTAMP_FORMAT = '%Y-%m-%d_%H-%M-%S'
+_UPDATED_SUFFIX_RE = re.compile(r'_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_updated$')
+
+
+def timestamp_now(now: Optional[datetime] = None) -> str:
+    """Local date and time as e.g. 2026-12-22_14-35-09."""
+    return (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
+
+
+def updated_history_filename(history_path: Optional[str], timestamp: str) -> str:
+    """Name for the updated history file: <original name>_<date>_<time>_updated.<ext>.
+
+    Keeps CSV as CSV; every Excel flavour is written as .xlsx (the old .xls /
+    .xlsb formats cannot be written). A stamp left by a previous update is
+    replaced, so names do not grow longer on every round.
+    """
+    base = os.path.basename(history_path or '') or 'history'
+    stem, ext = os.path.splitext(base)
+    stem = _UPDATED_SUFFIX_RE.sub('', stem) or 'history'
+    ext = '.csv' if ext.lower() == '.csv' else '.xlsx'
+    return f'{stem}_{timestamp}_updated{ext}'
+
+
+def unique_path(path: str) -> str:
+    """`path` itself if free, otherwise path with _2, _3 ... so nothing is overwritten."""
+    if not os.path.exists(path):
+        return path
+    stem, ext = os.path.splitext(path)
+    n = 2
+    while os.path.exists(f'{stem}_{n}{ext}'):
+        n += 1
+    return f'{stem}_{n}{ext}'
 
 
 def _default_db_path() -> str:
@@ -54,7 +92,8 @@ class DuplicateAuditProcessor:
     def __init__(self, db_path: str = DEFAULT_DB,
                  status_callback: Optional[Callable[[str], None]] = None,
                  progress_callback: Optional[Callable[[float], None]] = None,
-                 strict: bool = False):
+                 strict: bool = False,
+                 cancel_event: Optional[threading.Event] = None):
         self.db_path = db_path
         self._status_cb = status_callback
         self._progress_cb = progress_callback
@@ -63,6 +102,7 @@ class DuplicateAuditProcessor:
             status_callback=status_callback,
             progress_callback=progress_callback,
             strict=strict,
+            cancel_event=cancel_event,
         )
         self.history_df = None
         self.current_df = None
@@ -189,32 +229,75 @@ class DuplicateAuditProcessor:
             out.append({'_history_index': int(i), **rec})
         return out
 
-    def save_results(self, save_dir: str, base_name: str = 'audit_results') -> None:
+    def save_results(self, save_dir: str, base_name: str = 'audit_results') -> List[str]:
+        """Write the four result workbooks; returns the file paths written."""
         if self.result_df is None:
             raise ValueError('No results to save')
         base = os.path.join(save_dir, base_name)
-        self.result_df.to_excel(f'{base}_all.xlsx', index=False)
+        written = [f'{base}_all.xlsx']
+        self.result_df.to_excel(written[0], index=False)
         for match_type in ('Exact_match', 'Potential_duplicate', 'New_entry'):
             sub = self.get_results_by_status(match_type)
-            sub.to_excel(f'{base}_{match_type}.xlsx', index=False)
+            written.append(f'{base}_{match_type}.xlsx')
+            sub.to_excel(written[-1], index=False)
         self._status(f'Results saved to {save_dir}')
+        return written
 
-    def build_updated_history(self) -> pd.DataFrame:
+    # Audit columns that describe the match, not the record itself.
+    _AUDIT_COLUMNS = [
+        'Match_Status',
+        'Similarity_Score',
+        'Matching_History_Index',
+        'Top_K_Indices',
+        'Top_K_Scores',
+        'Match_Reason',
+    ]
+
+    def potential_duplicate_indices(self) -> List[int]:
+        """Result-row ids (result_df index labels) of every Potential_duplicate."""
+        return [int(i) for i in self.get_results_by_status('Potential_duplicate').index]
+
+    def build_updated_history(self, include_potential: Optional[Iterable[int]] = None) -> pd.DataFrame:
+        """History plus every New_entry row plus the chosen Potential_duplicate rows.
+
+        `include_potential` holds result-row ids (result_df index labels) of
+        potential duplicates the reviewer ticked as "not a duplicate - add it".
+        Ids that are not potential duplicates are ignored, so an exact match
+        can never be added by mistake. Added rows keep the order of the
+        current file.
+        """
         if self.result_df is None or self.history_df is None:
             raise ValueError('No results or history data available')
-        new_entries = self.get_results_by_status('New_entry')
-        if new_entries.empty:
+        status = self.result_df['Match_Status']
+        keep = status == 'New_entry'
+        if include_potential is not None:
+            chosen = {int(i) for i in include_potential}
+            keep = keep | ((status == 'Potential_duplicate') & self.result_df.index.isin(chosen))
+        additions = self.result_df[keep]
+        if additions.empty:
             return self.history_df.copy()
-        drop_cols = [
-            'Match_Status',
-            'Similarity_Score',
-            'Matching_History_Index',
-            'Top_K_Indices',
-            'Top_K_Scores',
-            'Match_Reason',
-        ]
-        new_entries = new_entries.drop(drop_cols, axis=1, errors='ignore')
-        return pd.concat([self.history_df, new_entries], ignore_index=True)
+        additions = additions.drop(self._AUDIT_COLUMNS, axis=1, errors='ignore')
+        return pd.concat([self.history_df, additions], ignore_index=True)
+
+    def build_review_log(self, added_potential: Optional[Iterable[int]] = None,
+                         reviewed_at: Optional[datetime] = None,
+                         reviewed_by: Optional[str] = None) -> pd.DataFrame:
+        """One row per potential duplicate with the reviewer's decision (audit trail)."""
+        if self.result_df is None:
+            raise ValueError('No results available')
+        added = {int(i) for i in (added_potential or [])}
+        log = self.get_results_by_status('Potential_duplicate').copy()
+        log = log.drop(['Top_K_Indices', 'Top_K_Scores'], axis=1, errors='ignore')
+        log['Reviewer_Decision'] = [
+            'Added to history' if int(i) in added else 'Disregarded' for i in log.index]
+        log['Reviewed_At'] = (reviewed_at or datetime.now()).strftime('%Y-%m-%d %H:%M:%S')
+        if reviewed_by is None:
+            try:
+                reviewed_by = getpass.getuser()
+            except Exception:
+                reviewed_by = ''
+        log['Reviewed_By'] = reviewed_by
+        return log.reset_index(drop=True)
 
     @staticmethod
     def write_dataframe(df: pd.DataFrame, file_path: str) -> None:
