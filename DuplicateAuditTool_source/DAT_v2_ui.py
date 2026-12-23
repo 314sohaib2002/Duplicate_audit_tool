@@ -69,12 +69,7 @@ class DuplicateAuditApp:
         ('Exact duplicates', 'Exact_match'),
         ('Possible duplicates - please review', 'Potential_duplicate'),
         ('New records', 'New_entry')]
-    # (status, card title, card caption)
-    CARDS = [
-        ('Exact_match', 'Exact duplicates', 'Already in your history - not added'),
-        ('Potential_duplicate', 'Possible duplicates', 'Need your review - tick the ones to add'),
-        ('New_entry', 'New records', 'Not in your history - added automatically')]
-    # (dark colour, light colour)
+    # (dark colour, light colour) - still used to colour the summary graph bars
     COLORS = {
         'Exact_match': ('#C62828', '#FDECEA'),
         'Potential_duplicate': ('#E65100', '#FFF3E0'),
@@ -185,10 +180,6 @@ class DuplicateAuditApp:
         self.font_bold.configure(weight = 'bold')
         self.font_large = base.copy()
         self.font_large.configure(size = 11)
-        self.font_card_number = base.copy()
-        self.font_card_number.configure(size = 20, weight = 'bold')
-        self.font_card_title = base.copy()
-        self.font_card_title.configure(size = 11, weight = 'bold')
         style.configure('Title.TLabel', font = (family, 20, 'bold'), foreground = '#1F3A5F')
         style.configure('Subtitle.TLabel', font = (family, 10), foreground = '#555555')
         style.configure('Hint.TLabel', foreground = '#555555')
@@ -257,17 +248,100 @@ class DuplicateAuditApp:
         header.pack(fill = tk.X, padx = 16, pady = (12, 2))
         ttk.Label(header, text = 'Duplicate Audit Tool', style = 'Title.TLabel').pack(anchor = tk.W)
         ttk.Label(header, text = 'Compare your new records with your history, review anything that looks like a duplicate, then save.', style = 'Subtitle.TLabel').pack(anchor = tk.W)
-        # The status bar is packed first so it is never squeezed out by the results area.
+        # The status bar is packed first so it is never squeezed out by the scrollable area.
         self.status_frame = ttk.Frame(self.root)
         self.status_frame.pack(fill = tk.X, side = tk.BOTTOM, padx = 16, pady = (2, 8))
-        self.upload_frame = ttk.LabelFrame(self.root, text = ' Step 1 \u00b7 Choose your two files ', style = 'Step.TLabelframe')
+
+        # Everything between the header and the status bar lives inside a vertical
+        # scroll area, so the whole page (steps + graph + tables) can be scrolled
+        # on small screens instead of the results being squeezed.
+        scroll_host = ttk.Frame(self.root)
+        scroll_host.pack(fill = tk.BOTH, expand = True)
+        self._scroll_canvas = tk.Canvas(scroll_host, highlightthickness = 0, borderwidth = 0)
+        vscroll = ttk.Scrollbar(scroll_host, orient = tk.VERTICAL, command = self._scroll_canvas.yview)
+        self._scroll_canvas.configure(yscrollcommand = vscroll.set)
+        vscroll.pack(side = tk.RIGHT, fill = tk.Y)
+        self._scroll_canvas.pack(side = tk.LEFT, fill = tk.BOTH, expand = True)
+        # The inner frame is the real parent for all the step frames.
+        self.scroll_frame = ttk.Frame(self._scroll_canvas)
+        self._scroll_window = self._scroll_canvas.create_window((0, 0), window = self.scroll_frame, anchor = 'nw')
+        # Keep the scroll region in sync with the content, and make the inner frame
+        # follow the canvas width so child frames fill the window horizontally.
+        self.scroll_frame.bind('<Configure>', lambda e: self._scroll_canvas.configure(scrollregion = self._scroll_canvas.bbox('all')))
+        self._scroll_canvas.bind('<Configure>', lambda e: self._scroll_canvas.itemconfigure(self._scroll_window, width = e.width))
+        self._bind_mousewheel(self._scroll_canvas)
+
+        parent = self.scroll_frame
+        self.upload_frame = ttk.LabelFrame(parent, text = ' Step 1 \u00b7 Choose your two files ', style = 'Step.TLabelframe')
         self.upload_frame.pack(fill = tk.X, padx = 16, pady = 5)
-        self.column_frame = ttk.LabelFrame(self.root, text = ' Step 2 \u00b7 What will be compared ', style = 'Step.TLabelframe')
+        self.column_frame = ttk.LabelFrame(parent, text = ' Step 2 \u00b7 What will be compared ', style = 'Step.TLabelframe')
         self.column_frame.pack(fill = tk.X, padx = 16, pady = 5)
-        self.process_frame = ttk.LabelFrame(self.root, text = ' Step 3 \u00b7 Run the check ', style = 'Step.TLabelframe')
+        self.process_frame = ttk.LabelFrame(parent, text = ' Step 3 \u00b7 Run the check ', style = 'Step.TLabelframe')
         self.process_frame.pack(fill = tk.X, padx = 16, pady = 5)
-        self.results_frame = ttk.LabelFrame(self.root, text = ' Step 4 \u00b7 Review the results and save ', style = 'Step.TLabelframe')
-        self.results_frame.pack(fill = tk.BOTH, expand = True, padx = 16, pady = 5)
+        self.results_frame = ttk.LabelFrame(parent, text = ' Step 4 \u00b7 Review the results and save ', style = 'Step.TLabelframe')
+        self.results_frame.pack(fill = tk.X, padx = 16, pady = 5)
+
+    # Inner widget classes that do their own vertical scrolling. When the pointer is
+    # over one of these, the wheel must scroll IT, not the whole page.
+    _SCROLLABLE_INNER = ('Treeview', 'Listbox', 'Text')
+
+    def _bind_mousewheel(self, canvas):
+        '''Scroll the page with the mouse wheel, but never while the pointer is over
+        an inner scrollable widget (a results table or the column list) - those
+        handle their own wheel so the big window no longer scrolls underneath them.'''
+        def _wheel_delta(event):
+            if event.num == 4:        # Linux wheel up
+                return -1
+            if event.num == 5:        # Linux wheel down
+                return 1
+            # Windows / macOS
+            return int(-event.delta / 120) or (-1 if event.delta > 0 else 1)
+
+        def _over_inner_scrollable(event):
+            '''True if the widget under the pointer is (or sits inside) a widget that
+            scrolls itself - and that widget can actually scroll in that direction.'''
+            w = event.widget
+            while w is not None and w is not canvas:
+                try:
+                    cls = w.winfo_class()
+                except Exception:
+                    cls = ''
+                if cls in self._SCROLLABLE_INNER:
+                    return w
+                w = getattr(w, 'master', None)
+            return None
+
+        def _on_wheel(event):
+            inner = _over_inner_scrollable(event)
+            if inner is not None:
+                # Let the inner widget scroll; only fall through to the page when the
+                # inner widget is already at the end in the wheel's direction.
+                delta = _wheel_delta(event)
+                try:
+                    first, last = inner.yview()
+                except Exception:
+                    first, last = (0.0, 1.0)
+                at_top = first <= 0.0 and delta < 0
+                at_bottom = last >= 1.0 and delta > 0
+                if not (at_top or at_bottom):
+                    inner.yview_scroll(delta, 'units')
+                    return 'break'
+                # Inner widget can't scroll further: stop here so the page does not
+                # start scrolling out from under a table the user is reading.
+                return 'break'
+            canvas.yview_scroll(_wheel_delta(event), 'units')
+            return 'break'
+
+        # Bind on <Enter>/<Leave> so the wheel is only intercepted while the pointer is
+        # inside the scrollable page area.
+        canvas.bind('<Enter>', lambda _e: (
+            canvas.bind_all('<MouseWheel>', _on_wheel),
+            canvas.bind_all('<Button-4>', _on_wheel),
+            canvas.bind_all('<Button-5>', _on_wheel)))
+        canvas.bind('<Leave>', lambda _e: (
+            canvas.unbind_all('<MouseWheel>'),
+            canvas.unbind_all('<Button-4>'),
+            canvas.unbind_all('<Button-5>')))
 
     def _file_row(self, kind, row, caption, hint, path_var, browse_cmd, load_cmd):
         '''One "choose a file" row. Returns the label that shows the load status.'''
@@ -325,6 +399,8 @@ class DuplicateAuditApp:
         btn_frame.pack(fill = tk.X, padx = 10, pady = (0, 8))
         ttk.Button(btn_frame, text = 'Select all', command = self.select_all_columns).pack(side = tk.LEFT, padx = (0, 4))
         ttk.Button(btn_frame, text = 'Clear', command = self.deselect_all_columns).pack(side = tk.LEFT, padx = 4)
+        # Explicit confirm so the user is never left wondering whether the tick took.
+        ttk.Button(btn_frame, text = 'Save selection', style = 'Primary.TButton', command = self.save_column_selection).pack(side = tk.RIGHT)
 
     def setup_process_frame(self):
         row = ttk.Frame(self.process_frame)
@@ -337,34 +413,23 @@ class DuplicateAuditApp:
         self.progress_bar = ttk.Progressbar(row, variable = self.progress_var, maximum = 100)
         self.progress_bar.pack(side = tk.LEFT, fill = tk.X, expand = True)
 
-    def _make_card(self, parent, column, status, title, caption):
-        dark, light = self.COLORS[status]
-        card = tk.Frame(parent, bg = light, highlightbackground = dark, highlightthickness = 1)
-        card.grid(row = 0, column = column, padx = 6, sticky = 'nsew')
-        parent.columnconfigure(column, weight = 1, uniform = 'cards')
-        number = tk.StringVar(value = '-')
-        tk.Label(card, textvariable = number, bg = light, fg = dark, font = self.font_card_number, width = 6).grid(row = 0, column = 0, rowspan = 2, padx = (8, 2), pady = 4)
-        tk.Label(card, text = title, bg = light, fg = dark, font = self.font_card_title, anchor = 'w').grid(row = 0, column = 1, sticky = 'sw', pady = (6, 0))
-        tk.Label(card, text = caption, bg = light, fg = '#444444', anchor = 'w').grid(row = 1, column = 1, sticky = 'nw', pady = (0, 6))
-        return number
-
     def setup_results_frame(self):
-        # Packed from the bottom up so the tabs take whatever space is left.
+        # Action row at the top of Step 4 (buttons stay visible without scrolling into them).
         action = ttk.Frame(self.results_frame)
-        action.pack(fill = tk.X, side = tk.BOTTOM, padx = 8, pady = (4, 8))
+        action.pack(fill = tk.X, side = tk.TOP, padx = 8, pady = (6, 8))
         self.update_history_button = ttk.Button(action, text = 'Update history...', style = 'Primary.TButton', command = self.update_history)
         self.update_history_button.pack(side = tk.RIGHT, padx = (8, 0))
         self.save_results_button = ttk.Button(action, text = 'Save results...', style = 'Secondary.TButton', command = self.save_results)
         self.save_results_button.pack(side = tk.RIGHT)
         self.action_hint_var = tk.StringVar(value = 'After you have reviewed the results: "Save results" keeps a copy of the findings; "Update history" adds the new records (and anything you ticked) to a NEW history file.')
         ttk.Label(action, textvariable = self.action_hint_var, style = 'Hint.TLabel', wraplength = 760, justify = tk.LEFT).pack(side = tk.LEFT)
-        cards = ttk.Frame(self.results_frame)
-        cards.pack(fill = tk.X, side = tk.TOP, padx = 4, pady = (6, 4))
-        self.card_vars = { }
-        for col, (status, title, caption) in enumerate(self.CARDS):
-            self.card_vars[status] = self._make_card(cards, col, status, title, caption)
-        self.results_notebook = ttk.Notebook(self.results_frame)
-        self.results_notebook.pack(fill = tk.BOTH, expand = True, padx = 4)
+
+        # Summary graph + the three result tables stay in a tabbed notebook, exactly
+        # as before. It sits inside the scrollable page and is given a natural height
+        # so the whole window (steps + this area) can be scrolled.
+        self._tab_frames = { }
+        self.results_notebook = ttk.Notebook(self.results_frame, height = 360)
+        self.results_notebook.pack(fill = tk.X, expand = False, padx = 4)
         self.summary_tab = ttk.Frame(self.results_notebook)
         self.results_notebook.add(self.summary_tab, text = 'Summary')
         self.fig = Figure(figsize = (5, 3))
@@ -635,7 +700,16 @@ class DuplicateAuditApp:
         self._apply_column_selection()
 
     def save_column_selection(self):
-        self._apply_column_selection(warn = True)
+        '''Confirm and lock in the current column selection, with clear feedback.'''
+        if not self._apply_column_selection(warn = True):
+            return None
+        cols = self.processor.key_columns
+        # Collapse the picker so the summary line shows the saved state.
+        if self._column_picker_visible:
+            self._toggle_column_picker()
+        shown = ', '.join(cols[:12]) + (f''' ... and {len(cols) - 12} more''' if len(cols) > 12 else '')
+        messagebox.showinfo('Columns saved', f'''Saved {len(cols)} column(s) to compare:\n\n{shown}''')
+        self.update_status(f'''Saved {len(cols)} column(s) for matching.''')
 
     # ------------------------------------------------------------------ step 3: run
     def process_data(self):
@@ -767,7 +841,6 @@ class DuplicateAuditApp:
                 if match_type == 'Potential_duplicate':
                     self._review_items[int(result_idx)] = item_id
             self._treeview_row_map[id(tv)] = row_map
-            self.card_vars[match_type].set(f'''{count:,}''')
             self.results_notebook.tab(self._tab_frames[match_type], text = f'''{label} ({count:,})''')
         self._refresh_review_counter()
         self.update_summary_visualization()
